@@ -33,5 +33,7 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 11 | **Micro.** Essayer « Parler », puis refuser l'accès au micro | Message bienveillant, aucune note, possibilité de continuer |
 | 12 | **Comptage.** Faire une série de 6 questions avec 2 erreurs volontaires | Le parent voit 6 questions faites et 4 correctes (67 %). Les 2 reprises ne comptent pas |
 | 13 | **Score.** Faire une deuxième série d'au moins 5 questions sur la même leçon | Le score affiche l'écart entre les deux séances. Après deux semaines, il compare les semaines |
+| 14 | **Lecture guidée.** Ouvrir une leçon, toucher « Fais-moi la leçon », puis « Lire cette partie » | La phrase lue est surlignée. La lecture s'arrête à la fin de la partie. Pause et lecture lente fonctionnent |
+| 15 | **Captures.** Dans « Ajouter », choisir 3 captures d'écran ensemble | Chaque capture est vérifiée à son tour. « Mettre avant » change l'ordre. La leçon contient le texte des 3 images |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

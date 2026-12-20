@@ -25,6 +25,7 @@ Chaque téléphone écrit d'abord dans son propre stockage. L'application reste 
 | Stockage et synchronisation | `app/js/core/db.js`, `sync.js`, `supabase.js`, `store.js`, `supabase/schema.sql` | Données locales, envoi, réception, fichiers PDF |
 | Import | `app/js/import/` | Bords, 4 coins, redressement, contraste, lisibilité, PDF, lecture du texte sur le téléphone |
 | Pédagogie | `app/js/learn/`, `app/js/content/` | Fiches, vocabulaire, exercices, animations, voix, plan du jour |
+| Lecture guidée | `learn/guide.js`, `learn/reader.js` | « Fais-moi la leçon » : lit la fiche partie par partie, sans rien ajouter au cours |
 | Mode préparation | `learn/generator.js` (`CONSIGNES`), `learn/plan.js` | Reconnaît les consignes d'une feuille, les explique et reprend le même format |
 | Suivi et score | `app/js/core/score.js`, `views/parent.js` | Totaux, évolution, points à revoir |
 | Garde-fous | `app/js/core/quality.js`, `tests/` | Sigles, formulations, contrastes, non-régression |

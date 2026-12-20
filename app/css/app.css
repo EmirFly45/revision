@@ -112,6 +112,12 @@ mark, .r-fin { background: var(--jaune); color: var(--encre); border-radius: 6px
 .syll.stress { background: var(--jaune); font-weight: 700; }
 .syll small { display: block; font-size: .85rem; font-weight: 400; }
 
+.says { display: grid; gap: .5rem; }
+.say { width: 100%; min-height: 52px; padding: .6rem .9rem; border: 2px solid transparent; border-radius: 12px; background: var(--carte); text-align: left; font-size: 1.25rem; cursor: pointer; }
+.say.titre { font-weight: 700; font-size: 1.4rem; } .say.ex { background: var(--fr-doux); }
+.say.now { background: var(--jaune); border-color: var(--encre); scroll-margin: 5rem 0 14rem; }
+.player { position: sticky; bottom: calc(5.4rem + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; padding: .6rem; border-radius: 16px; background: var(--doux); }
+
 .question h2 { font-size: 1.35rem; }
 .feedback { display: grid; gap: .6rem; justify-items: start; padding: 1rem; border-radius: 14px; }
 .feedback.yes { background: var(--ok-fond); color: var(--ok-texte); } .feedback.learn { background: var(--aide-fond); color: var(--aide-texte); }
@@ -157,7 +163,7 @@ fieldset { border: 0; margin: 0; padding: 0; } legend { font-weight: 700; paddin
 .handle:focus-visible { outline: none; } .handle:focus-visible .dot { fill: #ffd04d; }
 .loupe { position: absolute; top: 8px; width: 130px; height: 130px; border: 4px solid var(--carte); border-radius: 50%; } .loupe.left { left: 8px; } .loupe.right { right: 8px; }
 .pagebox { overflow: auto; background: var(--carte); border-radius: 8px; border: 1px solid var(--trait); } .page { display: block; width: 100%; } .zoom .page { width: 240%; }
-.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .8rem; } figure { margin: 0; display: grid; gap: .4rem; } figure canvas { width: 100%; border: 1px solid var(--trait); border-radius: 8px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .8rem; } figure { margin: 0; display: grid; gap: .4rem; align-content: start; } figure canvas { width: 100%; border: 1px solid var(--trait); border-radius: 8px; }
 .spinner { width: 44px; height: 44px; border: 5px solid var(--trait); border-top-color: var(--primaire); border-radius: 50%; animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
 
 .hero { gap: .4rem; } .big { font-size: 3rem; line-height: 1.15; }

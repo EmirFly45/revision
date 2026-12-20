@@ -5,6 +5,7 @@ import { EXAMPLES } from '../app/js/content/lessons.js';
 import { build, fullLesson, pairOf } from '../app/js/learn/generator.js';
 import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/quality.js';
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
+import { guide, langOf } from '../app/js/learn/guide.js';
 import { pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
 import { detectCorners, rectify, enhance, legibility, homography } from '../app/js/import/scanner.js';
 import { itemsToText, buildPdf } from '../app/js/import/pdf.js';
@@ -44,6 +45,29 @@ test('mode préparation : mêmes consignes, options de la feuille, réponses inc
   assert.equal(free.length, 2); assert.ok(free.every(f => f.answer === undefined));
   assert.equal(l.items.find(i => i.type === 'order').answer, 'Are you ready?');
   const s = stepsOf(l).map(x => x.id); assert.ok(s.indexOf('consignes') < s.indexOf('questions'));
+});
+test('lecture guidée : parties courtes, et uniquement des mots de la leçon', () => {
+  const flat = s => s.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim();
+  for (const raw of [...EXAMPLES, { id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS }]) {
+    const l = fullLesson(raw), parts = guide(l), source = flat(JSON.stringify(l).replace(/\|/g, '').replace(/","/g, ' '));
+    assert.ok(parts.length, l.title);
+    for (const p of parts) {
+      assert.ok(p.lines.length >= 1 && p.lines.length <= 9, p.title);
+      for (const x of p.lines) if (x.kind !== 'titre') assert.ok(source.includes(flat(x.text)) || flat(x.text).split(' ').every(w => source.includes(w)), x.text);
+    }
+  }
+});
+test('lecture guidée : bonne voix pour chaque langue, sans donner les réponses en préparation', () => {
+  const text = `The verb be\nLe verbe change avec le sujet.\nShe is happy.\npencil = un crayon`;
+  const lines = guide(fullLesson({ id: 'e', subject: 'en', mode: 'revision', title: 't', text })).flatMap(p => p.lines);
+  const lang = t => lines.find(x => x.text === t)?.lang;
+  assert.equal(lang('Le verbe change avec le sujet.'), 'fr-FR');
+  assert.equal(lang('She is happy.'), 'en-GB');
+  assert.equal(lang('pencil'), 'en-GB');
+  assert.equal(lang('un crayon'), 'fr-FR');
+  assert.equal(langOf('Complete the sentences with am, is or are.'), 'en-GB');
+  const prep = guide(fullLesson(EXAMPLES.find(l => l.mode === 'preparation'))).flatMap(p => p.lines.map(x => x.text)).join(' ');
+  assert.ok(prep.includes('teacher') && prep.includes('Complete the sentences') && !prep.includes('The door is open'));
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

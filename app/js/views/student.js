@@ -2,7 +2,9 @@ import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate } from '../co
 import { list, get, save, remove, uid, device } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
 import { subject, SUBJECTS } from '../content/subjects.js';
-import { fullLesson } from '../learn/generator.js';
+import { fullLesson, pairOf } from '../learn/generator.js';
+import { guide, langOf } from '../learn/guide.js';
+import { reader } from '../learn/reader.js';
 import { stepsOf, stepId, dailyPlan, pickItems, dayKey } from '../learn/plan.js';
 import { runSeries } from '../learn/exercises.js';
 import { animation } from '../learn/animations.js';
@@ -46,16 +48,29 @@ export function lessonView(root, id) {
     h('h1', {}, l.title),
     l.example && h('p', { class: 'info' }, 'Cette leçon sert à essayer l’application. Elle ne vient pas de tes cours.'),
     bar(done, must.length, done === must.length ? 'Toutes les étapes sont faites aujourd’hui. Bravo !' : `${plural(done, 'étape faite', 'étapes faites')} sur ${must.length}`),
+    guide(l).length ? btn(['🔊 Fais-moi la leçon', h('small', {}, l.mode === 'preparation' ? 'J’écoute les mots et les consignes, une partie à la fois.' : 'J’écoute la fiche, une partie à la fois.')], () => go(`lecon/${id}/ecouter`), 'choice') : null,
     h('ol', { class: 'steps' }, steps.map((s, i) => h('li', {}, h('a', { href: `#/lecon/${l.id}/${s.id}`, class: `step ${isDone(l, s.id) ? 'done' : ''} ${s === next ? 'next' : ''}` },
       h('span', { class: 'num' }, isDone(l, s.id) ? icon('check') : String(i + 1)), h('span', { class: 'emoji', 'aria-hidden': 'true' }, s.icon),
       h('span', {}, s.label, s.optional && h('small', {}, 'Cette étape est facultative.')))))),
     raw.docId && get(raw.docId) ? btn('Voir la feuille d’origine', () => go('document/' + raw.docId), 'soft') : null);
 }
 
+/** Écouter toute la fiche vaut l'étape « Je lis la fiche repère ». En préparation, aucune étape n'est cochée. */
+function listenView(root, l, steps) {
+  const parts = guide(l);
+  if (!parts.length) return lessonView(root, l.id);
+  add(root, h('p', { class: 'crumb' }, l.title), h('h1', {}, 'Fais-moi la leçon'), reader(parts, { onEnd: async () => {
+    if (steps.some(s => s.id === 'fiche')) await save('step', stepId(l.id, 'fiche'), { lessonId: l.id, step: 'fiche', day: dayKey() });
+    toast('Tu as écouté toute la leçon. Bravo !');
+    go('lecon/' + l.id);
+  } }));
+}
+
 export function stepView(root, id, step) {
   const raw = findLesson(id);
   if (!raw) return lessonView(root, id);
   const l = fullLesson(raw), steps = stepsOf(l), k = steps.findIndex(s => s.id === step);
+  if (step === 'ecouter') return listenView(root, l, steps);
   if (k < 0) return lessonView(root, id);
   const finish = async () => {
     await save('step', stepId(id, step), { lessonId: id, step, day: dayKey() });
@@ -73,9 +88,10 @@ const STEP = {
     add(root, h('p', { class: 'lead' }, 'Appuie sur un titre pour ouvrir une partie.'),
       ...l.fiche.map(sec => {
         const lines = sec.lines.map(f);
-        const lang = imported && en ? 'en-GB' : 'fr-FR';
+        // Dans un cours d'anglais, une explication en français est lue par la voix française.
+        const lang = t => imported && en && (pairOf(t) || langOf(t) === 'en-GB') ? 'en-GB' : 'fr-FR';
         return accordion(sec.title, [
-          lines.map(t => h('p', { class: 'ficheline' }, listenMini(t, lang), h('span', {}, t))),
+          lines.map(t => h('p', { class: 'ficheline' }, listenMini(t, lang(t)), h('span', {}, t))),
           sec.table && h('table', { class: 'conj', lang: sec.lang }, h('tbody', {}, sec.table.map(([a, b]) => { const [x, y] = b.split('|'); return h('tr', {}, h('th', { scope: 'row' }, a), h('td', {}, x, h('mark', {}, y)), h('td', {}, listenMini(`${a.split(',')[0]} ${x}${y}`, sec.lang === 'en' ? 'en-GB' : 'fr-FR'))); }))),
           sec.ex && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple'), sec.ex.map(e => h('p', { class: 'ficheline' }, listenMini(f(e), 'fr-FR'), h('span', {}, f(e))))),
           sec.en && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple en anglais'), sec.en.map(e => h('p', { class: 'ficheline', lang: 'en' }, listenMini(e, 'en-GB'), h('span', {}, e)))),

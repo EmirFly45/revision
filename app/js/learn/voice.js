@@ -3,32 +3,39 @@ import { h, btn, icon, toast } from '../core/ui.js';
 import { device } from '../core/store.js';
 
 const synth = globalThis.speechSynthesis;
-let current = null;
+let current = null, after = null; // after : prévenu une seule fois, à la fin (true) ou à l'arrêt (false) de la lecture
 
 export const isMuted = () => device.get('muted') === true;
 export function setMuted(m) { device.set('muted', m); if (m) stop(); }
-export function stop() { synth?.cancel(); current = null; }
+const settle = finished => { const f = after; after = null; current = null; f?.(finished); };
+export function stop() { synth?.cancel(); settle(false); }
 
 function voiceFor(lang) {
   const all = synth?.getVoices() ?? [], norm = v => v.lang.replace('_', '-');
   const same = all.filter(v => norm(v).slice(0, 2) === lang.slice(0, 2));
   return same.find(v => norm(v) === lang && v.localService) ?? same.find(v => norm(v) === lang) ?? same[0] ?? null;
 }
+/** Sans liste de voix, on laisse le téléphone essayer. */
+export const hasVoice = lang => !!synth && (!synth.getVoices().length || !!voiceFor(lang));
 synth?.getVoices(); // certains téléphones ne chargent les voix qu'après un premier appel
 
-export function speak(text, lang = 'fr-FR', slow = false) {
-  if (isMuted()) return toast('Le son est coupé. Appuie sur le haut-parleur en haut pour l’activer.');
-  if (!synth) return toast('Ce téléphone ne propose pas de lecture à voix haute.');
-  synth.cancel();
+/** Lit un texte. Renvoie true si la lecture est lancée ; done(true) à la fin, done(false) si elle est interrompue. */
+export function speak(text, lang = 'fr-FR', slow = false, done = null) {
+  const no = message => { toast(message); return false; };
+  if (isMuted()) return no('Le son est coupé. Appuie sur le haut-parleur en haut pour l’activer.');
+  if (!synth) return no('Ce téléphone ne propose pas de lecture à voix haute.');
+  synth.cancel(); settle(false);
   const u = new SpeechSynthesisUtterance(text.replace(/…/g, ', ').replace(/·/g, ''));
   const v = voiceFor(lang);
   // Une voix française qui lit de l'anglais donnerait un mauvais modèle : mieux vaut ne rien lire.
-  if (!v && synth.getVoices().length) return toast(`La voix ${lang.startsWith('en') ? 'anglaise' : 'française'} est absente de ce téléphone. Un adulte peut l’installer dans les réglages de synthèse vocale.`);
+  if (!v && synth.getVoices().length) return no(`La voix ${lang.startsWith('en') ? 'anglaise' : 'française'} est absente de ce téléphone. Un adulte peut l’installer dans les réglages de synthèse vocale.`);
   if (v) u.voice = v;
   u.lang = v?.lang ?? lang; u.rate = slow ? 0.55 : 0.92;
-  u.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) toast('La lecture à voix haute n’a pas démarré. Appuie encore une fois.'); };
-  current = u; // garder une référence évite une coupure sur certains navigateurs
+  u.onend = () => { if (current === u) settle(true); };
+  u.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) toast('La lecture à voix haute n’a pas démarré. Appuie encore une fois.'); if (current === u) settle(false); };
+  current = u; after = done; // garder une référence évite une coupure sur certains navigateurs
   synth.speak(u);
+  return true;
 }
 
 /** Deux boutons : vitesse normale et vitesse lente. */
