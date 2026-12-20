@@ -8,6 +8,7 @@ import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/qualit
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { isNoise } from '../app/js/learn/generator.js';
 import { inEnglish, frenchHelp } from '../app/js/learn/english.js';
 import { wordsOf, levels, todayWords, moreWords, wordSeries, spellParts, summary } from '../app/js/learn/words.js';
 import { detectCorners, rectify, enhance, legibility, homography } from '../app/js/import/scanner.js';
@@ -212,6 +213,15 @@ test('redressement, ombres effacées et avis de lisibilité', t => {
 test('texte PDF regroupé en lignes et paragraphes', () => {
   const t = (str, x, y, width) => ({ str, width, transform: [10, 0, 0, 10, x, y] });
   assert.equal(itemsToText([t('Le', 0, 100, 10), t('chat', 13, 100, 20), t('dort.', 0, 88, 20), t('Fin', 0, 50, 15)]), 'Le chat\ndort.\n\nFin');
+});
+test('capture d’écran : ni barre d’adresse ni fausse traduction dans les questions', () => {
+  const text = ['»ksvanin.be @ J I]', 'boardbooks.vanin.be = Explore', 'DESTINATION : CAMELOT', 'STRATEGIE : ANTICIPER LE CONTENU DU SUPPORT ECRIT', 'Stratégie : »ksvanin.be @ J I]', 'Name: Arthur', 'Arthur lives in a b|g castle.', 'Arthur is a young king.', 'a castle = un château', 'a sword : une épée', 'knight - chevalier', 'un roi = a king', 'huge = very big'].join('\n');
+  const raw = { id: 'cap', subject: 'en', mode: 'revision', title: 't', text }, l = build(raw), all = JSON.stringify([l.fiche, l.vocab, l.items, l.speak]);
+  assert.ok(!/ksvanin|boardbooks/.test(all), all); assert.ok(!/b\|g/.test(JSON.stringify([l.items, l.speak])));
+  assert.deepEqual(l.vocab.map(v => [v.word, v.fr]), [['a castle', 'un château'], ['a sword', 'une épée'], ['knight', 'chevalier'], ['a king', 'un roi'], ['huge', 'very big']]);
+  assert.deepEqual(wordsOf([raw]).map(w => w.word), ['a castle', 'a sword', 'knight', 'a king']);
+  assert.ok(l.ignored.length >= 2);
+  for (const ok of ['sam.lee@mail.com', 'She writes to sam.lee@mail.com.', 'Visit www.bbc.com to read the news.', 'She ____ happy.', 'We [are] friends.', 'Le GN : groupe nominal', 'J’ai 12 ans.']) assert.ok(!isNoise(ok), ok);
 });
 test('photo lue : paragraphes retrouvés, titres rattachés à leur contenu', async () => {
   const { linesToText } = await import('../app/js/import/ocr.js');

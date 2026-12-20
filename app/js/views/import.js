@@ -197,7 +197,7 @@ function editor(root, d, lessonId, text, doubtful) {
   const find = w => { const i = area.value.indexOf(w); if (i < 0) return toast('Ce mot n’est plus dans le texte.'); area.focus(); area.setSelectionRange(i, i + w.length); area.scrollTop = Math.max(0, area.value.slice(0, i).split('\n').length - 4) * 28; };
   const refresh = () => {
     const l = build({ id: lessonId, text: area.value, subject: d.subject, mode: d.mode, title: d.title }), warn = lintText(area.value);
-    info.replaceChildren(h('p', { class: 'info' }, `Ce texte permet de créer ${plural(l.fiche.length, 'partie de fiche', 'parties de fiche')}, ${plural(l.vocab.length, 'carte de vocabulaire', 'cartes de vocabulaire')} et ${plural(l.items.length, 'exercice', 'exercices')}.`), ...warn.map(w => h('p', { class: 'feedback learn' }, w)));
+    info.replaceChildren(h('p', { class: 'info' }, `Ce texte permet de créer ${plural(l.fiche.length, 'partie de fiche', 'parties de fiche')}, ${plural(l.vocab.length, 'carte de vocabulaire', 'cartes de vocabulaire')} et ${plural(l.items.length, 'exercice', 'exercices')}.`), l.ignored.length ? h('div', { class: 'feedback learn' }, h('p', {}, 'Ces lignes semblent venir de l’écran et non du cours. Elles ne seront pas utilisées :'), h('ul', {}, l.ignored.slice(0, 8).map(x => h('li', {}, x)))) : '', ...warn.map(w => h('p', { class: 'feedback learn' }, w)));
     create.disabled = !area.value.trim();
   };
   let timer; area.oninput = () => { clearTimeout(timer); timer = setTimeout(refresh, 400); };
@@ -219,7 +219,7 @@ function editor(root, d, lessonId, text, doubtful) {
       h('p', {}, 'Pour une phrase à remettre dans l’ordre, écris les mots mélangés, puis la bonne phrase :'), h('p', { class: 'code' }, 'are / you / ready => Are you ready?'),
       h('p', {}, 'Laisse une ligne vide entre deux parties du cours.'),
     ], { emoji: '💡' }),
-    info, h('label', { class: 'pick' }, sure, h('span', {}, 'J’ai comparé le texte avec la feuille et il est correct.')),
+    info, d.source === 'photo' ? h('p', { class: 'hint' }, 'Efface le texte qui ne fait pas partie du cours, par exemple les boutons et les menus.') : null, h('label', { class: 'pick' }, sure, h('span', {}, 'J’ai comparé le texte avec la feuille et il est correct.')),
     h('div', { class: 'row' }, btn('Continuer plus tard', async () => { if (!get(lessonId)) await save('document', d.id, { ...d, text: area.value }); go('cours'); }, 'soft'), create));
   refresh(); scrollTo(0, 0);
 }

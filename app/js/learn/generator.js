@@ -12,6 +12,22 @@ const BLANK = /_{2,}|\.{4,}|…{2,}|(?:\.{3}|…)(?=\s*\S)/;
 const words = s => s.trim().split(/\s+/).filter(Boolean);
 const bare = w => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '');
 
+// Captures d'écran : la barre d'adresse et les icônes sont lues comme du texte. Ce n'est pas du cours.
+const SITE = /(?:https?:|www\.)\S*|(?<![@\p{L}\d._-])[\p{L}\d-]+(?:\.[\p{L}\d-]+)*\.(?:be|com|org|net|eu|fr|uk|io|aspx|html)(?![\p{L}\d@])\S*/giu;
+const ODD = /[|\\{}©®~¬]|\]|\[/;
+const unbalanced = l => (l.match(/«/g) ?? []).length !== (l.match(/»/g) ?? []).length;
+export function isNoise(line) {
+  if (/\[[^\]]+\]|=>/.test(line) || BLANK.test(line)) return false; // écrit pour l'application, ou phrase à compléter
+  const rest = line.replace(SITE, ' '), real = rest.match(/\p{L}{3,}/gu) ?? [];
+  if (rest !== line) return real.length < 3;
+  return (ODD.test(line) || unbalanced(line)) && real.length < 2;
+}
+/** Une phrase mal lue ne devient jamais une question. */
+const clean = s => !unbalanced(s) && words(s).every(w => /^[("'“‘«]*[\p{L}\d](?:[\p{L}\d'’.,:-]*[\p{L}\d'’])?[.,!?;:…)"'”’»%€]*$/u.test(w) || /^[«»!?;:–—-]+$/.test(w));
+const FRENCH = /^(?:une?|les?|la|des|du|au|aux|se|son|sa|ses|mon|ma|mes)\s|^[ldsLDS][’']|[àâçèêëéîïôûùœ]/iu;
+export const ENGLISH = /^(?:an?|the|to|very|not|someone|something|when|where|who)\s/i;
+const caps = s => /\p{Lu}{2}/u.test(s) && s === s.toUpperCase();
+
 /** Formats de consigne reconnus : on explique la consigne sans la remplacer. */
 export const CONSIGNES = [
   { key: 'order', icon: '🔀', re: /(remets|remettre|replace).*ordre|in order|unscramble|reorder/i, say: 'Les mots sont mélangés. Tu dois les remettre dans le bon ordre pour former une phrase.' },
@@ -45,12 +61,13 @@ export function shuffle(arr, seed) {
   return a;
 }
 
-function parse(text) {
+function parse(text, ignored) {
   return text.replace(/\r/g, '').split(/\n\s*\n/).map(b => {
     const out = [];
     for (const raw of b.split('\n')) {
       const l = raw.replace(/\s+/g, ' ').trim();
       if (!l) continue;
+      if (isNoise(l)) { ignored?.push(l); continue; }
       const prev = out.at(-1);
       // Une ligne coupée par la mise en page est recollée à la précédente.
       const cut = prev && /^\p{Ll}/u.test(l) && !/[.!?:;=]$/.test(prev) && words(prev).length > 4
@@ -61,13 +78,21 @@ function parse(text) {
   }).filter(b => b.length);
 }
 
-export function pairOf(line) {
-  if (BLANK.test(line) || /=>|\[/.test(line) || consigneOf(line)) return null;
+/** En anglais, « DESTINATION : CAMELOT » ou « Name: Arthur » n'est pas une traduction : il faut un signe égal, ou deux vrais mots de vocabulaire. */
+export function pairOf(line, en = false) {
+  if (isNoise(line) || ODD.test(line) || unbalanced(line) || BLANK.test(line) || /=>|\[/.test(line) || consigneOf(line)) return null;
   const m = PAIR.exec(line);
   if (!m) return null;
   const a = m[1].trim(), b = m[2].trim().replace(/[.;,]$/, '');
   // « Règle : … » est une annotation, mais « règle = … » est bien un mot de vocabulaire.
   if ((!line.includes("=") && NOT_PAIR.test(a)) || !/\p{L}/u.test(a) || !/\p{L}/u.test(b) || words(a).length > 5 || words(b).length > 7) return null;
+  if (!/\p{L}{2}/u.test(a) || !/\p{L}{2}/u.test(b)) return null;
+  const equal = /=|→/.test(line), low = x => /^\p{Ll}/u.test(x), frA = FRENCH.test(a), frB = FRENCH.test(b);
+  if (!equal && caps(a) && caps(b)) return null;
+  if (en) {
+    if (!equal && (caps(a) || caps(b) || (frA && frB) || !(frA || frB || (low(a) && low(b))))) return null;
+    if (frA && !frB) return [b, a]; // « un crayon = pencil » : l'anglais passe en premier
+  }
   return [a, b];
 }
 
@@ -80,7 +105,7 @@ function optionsFrom(consigne) {
 
 export function build(lesson) {
   const { id, text = '', subject, mode } = lesson, en = subject === 'en', lang = en ? 'en' : undefined;
-  const fiche = [], pairs = [], items = [], consignes = [], sentences = [];
+  const fiche = [], pairs = [], items = [], consignes = [], sentences = [], ignored = [];
   const push = (type, key, o) => items.push({ id: `${type}-${hash(id + key)}`, type, ...o });
   const bracketAnswers = [...text.matchAll(/\[([^\]\n]+)\]/g)].map(m => m[1].trim());
   const allWords = [...new Set(words(text.replace(/[[\]_]/g, ' ')).map(bare).filter(w => /^\p{L}[\p{L}'’-]{3,}$/u.test(w)))];
@@ -105,11 +130,11 @@ export function build(lesson) {
   }
 
   let section = null;
-  for (const b of parse(text)) {
+  for (const b of parse(text, ignored)) {
     const lines = [...b], first = lines[0];
     // Sans nouveau titre, un paragraphe continue la partie précédente de la fiche.
     let title = section?.named ? section.title : null, isNew = false;
-    if (words(first).length <= 9 && !/[.!?;,]$/.test(first) && !pairOf(first) && !BLANK.test(first) && !/\[|=>|\s\/\s/.test(first) && !consigneOf(first))
+    if (words(first).length <= 9 && !/[.!?;,]$/.test(first) && !pairOf(first, en) && !BLANK.test(first) && !/\[|=>|\s\/\s/.test(first) && !consigneOf(first))
     { title = stripNo(lines.shift()).replace(/\s*:$/, ''); isNew = true; consigne = null; }
     const shown = [];
     for (const line of lines) {
@@ -119,7 +144,7 @@ export function build(lesson) {
         consignes.push(consigne); shown.push(l);
         continue;
       }
-      const pair = pairOf(line);
+      const pair = pairOf(line, en);
       if (pair) { pairs.push(pair); consigne?.samples.push(l); shown.push(l); continue; }
 
       if (/\s\/\s.*\s\/\s/.test(l)) {
@@ -140,7 +165,7 @@ export function build(lesson) {
           if (mode === 'preparation') push('free', s, { notion: 'Compléter la phrase', lang, q: 'Complète la phrase. La réponse sera vérifiée avec un adulte ou en classe.', sentence: s.replace(new RegExp(BLANK.source, 'g'), '…'), options: consigne?.options ?? [] });
         } else {
           consigne?.samples.push(s); shown.push(s);
-          if (/[.!?]$/.test(s) && !consigne) sentences.push({ s, title });
+          if (/[.!?]$/.test(s) && !consigne && clean(s)) sentences.push({ s, title });
         }
       }
     }
@@ -183,7 +208,7 @@ export function build(lesson) {
 
   const short = sentences.map(x => x.s).filter(s => words(s).length <= 12);
   return {
-    ...lesson, fiche, vocab, consignes, items: [...new Map(items.map(i => [i.id, i])).values()],
+    ...lesson, fiche, vocab, consignes, ignored, items: [...new Map(items.map(i => [i.id, i])).values()],
     anim: short.length ? { type: 'build', title: 'Regarde la phrase se construire', rule: 'Les mots apparaissent dans l’ordre de ton cours.', lang, sentences: short.slice(0, 5) } : null,
     speak: short.slice(0, 5),
   };

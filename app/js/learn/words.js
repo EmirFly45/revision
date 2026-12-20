@@ -1,6 +1,6 @@
 // Entraînement au vocabulaire : chaque mot revient au bon moment, avec une question de plus en plus exigeante.
 // Aucun écran ici : ce module choisit les mots et prépare les questions à partir des mots des leçons.
-import { fullLesson, shuffle } from './generator.js';
+import { fullLesson, shuffle, ENGLISH } from './generator.js';
 import { dayKey } from './plan.js';
 import { DAY } from '../core/score.js';
 
@@ -16,7 +16,8 @@ export function wordsOf(lessons) {
     if (raw.subject !== 'en' || raw.mode === 'preparation' || raw.example) continue;
     for (const v of fullLesson(raw).vocab ?? []) {
       const key = keyOf(v.word);
-      if (v.fr && !all.has(key)) all.set(key, { ...v, key, lessonId: raw.id, lessonTitle: raw.title });
+      if (v.fr && !ENGLISH.test(v.fr) && !all.has(key)) // une définition en anglais n'est pas une traduction
+        all.set(key, { ...v, key, lessonId: raw.id, lessonTitle: raw.title });
     }
   }
   return [...all.values()];
