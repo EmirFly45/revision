@@ -2,6 +2,7 @@
 import { h, btn, bar } from '../core/ui.js';
 import { listen, speak, stop } from './voice.js';
 import { shuffle } from './generator.js';
+import { inEnglish, frenchHelp } from './english.js';
 
 const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
 /** Le texte entre guillemets est dans la langue du cours : il a son propre bouton d'écoute. */
@@ -110,13 +111,22 @@ function introCard(v, go) {
     v.ex && h('div', { class: 'exemple' }, h('p', { lang: 'en' }, v.ex), v.exFr && h('p', { class: 'trad' }, v.exFr), listen(v.ex, 'en-GB', 'Écouter la phrase')), btn('J’ai bien regardé', go));
 }
 
+/** Question d'une leçon d'anglais : écrite en anglais, avec le français à un clic. */
+function englishHead(item, en) {
+  const fr = frenchHelp(item), help = h('div', { class: 'info', hidden: true }, h('p', {}, fr), listen(fr, 'fr-FR', 'Écouter en français'));
+  const toggle = btn('Voir en français', () => { help.hidden = !help.hidden; toggle.setAttribute('aria-expanded', String(!help.hidden)); toggle.textContent = help.hidden ? 'Voir en français' : 'Cacher le français'; }, 'soft small', { 'aria-expanded': 'false' });
+  return [h('h2', { lang: 'en' }, en.q), h('div', { class: 'row tight' }, listen(en.say, 'en-GB', 'Écouter la question'),
+    en.french ? h('button', { type: 'button', class: 'chip', onclick: () => speak(en.french, 'fr-FR') }, 'Écouter le mot français') : null,
+    item.audio ? listen(item.audio, 'en-GB', 'Écouter le mot') : null, toggle), help];
+}
+
 const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’est juste, bien joué !'];
 
 /**
  * Lance une série. onAnswer({ item, correct, retry }) est appelé à chaque réponse corrigée.
  * Une question manquée revient une seule fois à la fin, pour s'entraîner : elle n'est pas recomptée.
  */
-export function runSeries(root, items, { onAnswer, onFree, onEnd }) {
+export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false }) {
   const queue = items.map(item => ({ item, retry: false }));
   let i = 0, good = 0, first = 0;
 
@@ -129,8 +139,9 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd }) {
       root.replaceChildren(bar(i, queue.length, `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show));
       return scrollTo(0, 0);
     }
+    const en = english ? inEnglish(item) : null;
     const feedback = h('div', { 'aria-live': 'polite' });
-    const body = FORMATS[item.type](item, (ok, answer) => {
+    const body = FORMATS[item.type](en?.bins ? { ...item, bins: en.bins } : item, (ok, answer) => {
       if (ok === null) onFree?.({ item, answer });
       else {
         if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true }); }
@@ -150,10 +161,9 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd }) {
       h('section', { class: 'card question' },
         retry && h('p', { class: 'tag' }, 'On essaie cette question encore une fois, pour s’entraîner.'),
         item.showPic && item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
-        h('h2', {}, item.q),
-        h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', item.audio || (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
+        en ? englishHead(item, en) : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', item.audio || (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
           item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null,
-          item.audio ? listen(item.audio, 'en-GB', 'Écouter le mot') : null),
+          item.audio ? listen(item.audio, 'en-GB', 'Écouter le mot') : null)],
         body, feedback));
     scrollTo(0, 0);
     if (item.audio) speak(item.audio, 'en-GB');

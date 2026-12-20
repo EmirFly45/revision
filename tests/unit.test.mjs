@@ -8,6 +8,7 @@ import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/qualit
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { inEnglish, frenchHelp } from '../app/js/learn/english.js';
 import { wordsOf, levels, todayWords, moreWords, wordSeries, spellParts, summary } from '../app/js/learn/words.js';
 import { detectCorners, rectify, enhance, legibility, homography } from '../app/js/import/scanner.js';
 import { itemsToText, buildPdf } from '../app/js/import/pdf.js';
@@ -121,6 +122,22 @@ test('mots du jour : chaque question possible est correcte', () => {
     }
   }
   assert.deepEqual(spellParts({ word: 'a firefighter', syll: 'a FIRE·figh·ter' }).parts, ['fire', 'figh', 'ter']);
+});
+test('leçons d’anglais : chaque question est écrite en anglais, sans français oublié', () => {
+  const words = wordsOf(ENGLISH1), t0 = Date.UTC(2026, 11, 1, 12), past = n => v => [0, 1, 4].slice(0, n).map(d => ({ itemId: 'mot:' + v.key, at: t0 + d * DAY, correct: true }));
+  const items = [...ENGLISH1, ...EXAMPLES.filter(l => l.subject === 'en')].flatMap(l => fullLesson(l).items)
+    .concat([0, 1, 2].flatMap(n => words.flatMap(v => wordSeries([v], words, past(n)(v), { audio: true }))));
+  assert.ok(items.length > 600);
+  for (const i of items) {
+    const en = inEnglish(i);
+    assert.ok(en, 'non traduite : ' + i.q);
+    const bare = en.q.replace(/“[^”]*”/g, '');
+    assert.ok(!/[«»éèàêç]|\b(le|la|les|une?|des?|mots?|dans|chaque)\b/i.test(bare), en.q);
+    if (en.french) assert.ok(en.q.includes(en.french) && !en.say.includes(en.french), en.q);
+    if (i.bins) { assert.equal(new Set(en.bins).size, i.bins.length); assert.ok(en.bins.every(b => /^(One|More|A|In|Outside|The|Hair|She) ?/.test(b)), en.bins.join()); }
+    assert.ok(frenchHelp(i).startsWith(i.q));
+  }
+  assert.equal(inEnglish({ q: 'Une question inconnue ?' }), null);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

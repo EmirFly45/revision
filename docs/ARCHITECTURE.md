@@ -85,3 +85,7 @@ La structure des données se complète, elle ne se remplace pas : un nouveau cha
 ## Vocabulaire espacé
 
 `learn/words.js` choisit les mots et prépare les questions, `views/words.js` les affiche. Le niveau d'un mot se calcule à partir des réponses déjà synchronisées (`itemId` commençant par `mot:`) : aucune nouvelle table. Rappels après 1, 3, 7, 14 et 30 jours. Un mot est « bien connu » au niveau 3.
+
+## Questions d'anglais en anglais
+
+Les questions restent rédigées en français dans les leçons. `learn/english.js` donne leur version anglaise à l'affichage. Une nouvelle formulation doit y être ajoutée : un test échoue si une question de leçon n'a pas de version anglaise.

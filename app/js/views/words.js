@@ -14,6 +14,7 @@ export function trainWords(root, picked, pool, endButtons) {
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, box);
   runSeries(box, wordSeries(picked, pool, list('attempt'), { audio: !isMuted() && hasVoice('en-GB') }), {
+    english: true,
     onAnswer: ({ item, correct, retry }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: 'revision', sessionId }),
     onEnd: () => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'),
       h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), endButtons())),
