@@ -8,6 +8,7 @@ import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/qualit
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { compare } from '../app/js/learn/oral.js';
 import { isNoise } from '../app/js/learn/generator.js';
 import { inEnglish, frenchHelp, meaningOf } from '../app/js/learn/english.js';
 import { wordsOf, levels, todayWords, moreWords, wordSeries, spellParts, summary } from '../app/js/learn/words.js';
@@ -161,6 +162,13 @@ test('voix : la plus naturelle passe avant les voix robotiques', async () => {
   assert.equal(best([en[0], en[1], en[3]], 'en-GB'), 'Samantha');
   assert.equal(best([...en, v('Ava (premium)', 'en-US', 'com.apple.voice.premium.en-US.Ava')], 'en-GB'), 'Daniel', 'accent britannique d’abord');
   assert.equal(best([...en, v('Serena (premium)', 'en-GB', 'com.apple.voice.premium.en-GB.Serena')], 'en-GB'), 'Serena (premium)');
+});
+test('oral : les mots compris et les mots à redire sont séparés', () => {
+  const r = compare('Where do you live, Sam?', ['where do you leave sam', 'were you live']);
+  assert.deepEqual([r.good, r.total, r.missed], [4, 5, ['live']]);
+  assert.deepEqual(compare('She’s my sister.', ["she's my sister"]).missed, []);
+  assert.deepEqual(compare('Où habites-tu ?', ['où habites tu']).missed, []);
+  assert.equal(compare('Je lis.', ['']).good, 0);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

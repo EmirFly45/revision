@@ -9,7 +9,8 @@ import { reader } from '../learn/reader.js';
 import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
 import { runSeries } from '../learn/exercises.js';
 import { animation } from '../learn/animations.js';
-import { listen, listenMini, speak, speakPractice } from '../learn/voice.js';
+import { listen, listenMini, speak } from '../learn/voice.js';
+import { oralSeries } from '../learn/oral.js';
 import { wordsCard, lessonWords } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
@@ -176,8 +177,7 @@ const STEP = {
   },
 
   oral(root, l, { nextBtn }) {
-    const lang = subject(l.subject).voice;
-    add(root, h('p', { class: 'lead' }, 'Écoute la phrase, puis répète-la si tu en as envie. Il n’y a pas de note.'), ...l.speak.filter(Boolean).slice(0, 4).map(t => speakPractice(t, lang)), nextBtn);
+    oralSeries(root, l.speak.filter(Boolean).slice(0, 4), subject(l.subject).voice, nextBtn);
   },
 };
 
