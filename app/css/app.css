@@ -154,6 +154,9 @@ mark, .r-fin { background: var(--jaune); color: var(--encre); border-radius: 6px
 .oral.listening { outline: 4px solid var(--faux-texte); }
 .mic-state { font-weight: 700; font-size: 1.2rem; }
 .meter { height: 22px; border-radius: 11px; background: var(--doux); overflow: hidden; } .meter i { display: block; height: 100%; width: 0; background: var(--primaire); border-radius: 11px; transition: width .1s; }
+.note { display: grid; gap: .3rem; justify-items: center; justify-self: stretch; padding: 1rem; border-radius: 16px; background: var(--doux); } .note .big, .card > .big { font-size: 2.4rem; line-height: 1.2; }
+.marks { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; } .marks li { display: grid; grid-template-columns: 1fr auto; gap: .3rem .8rem; align-items: center; } .marks .track { grid-column: 1 / -1; } .marks strong { white-space: nowrap; }
+.marks .mean { border-top: 2px solid var(--trait); padding-top: .8rem; font-size: 1.2rem; font-weight: 700; }
 .btn.live { background: var(--jaune); color: var(--encre); border-color: var(--encre); }
 audio { width: 100%; }
 

@@ -2,6 +2,7 @@
 import { h, add, btn, accordion, plural } from '../core/ui.js';
 import { list, save, uid, device } from '../core/store.js';
 import { runSeries } from '../learn/exercises.js';
+import { endNote } from './notes.js';
 import { fromBook } from '../learn/plan.js';
 import { wordsOf, todayWords, moreWords, summary, wordSeries } from '../learn/words.js';
 import { listenMini, isMuted, hasVoice } from '../learn/voice.js';
@@ -17,8 +18,8 @@ export function trainWords(root, picked, pool, endButtons) {
   add(root, box);
   runSeries(box, wordSeries(picked, pool, list('attempt'), { audio: !isMuted() && hasVoice('en-GB') }), {
     english: true, vocab: pool,
-    onAnswer: ({ item, correct, retry }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: 'revision', sessionId }),
-    onEnd: () => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'),
+    onAnswer: ({ item, correct, retry }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: item.audio ? 'ecoute' : item.type, correct, retry, mode: 'revision', sessionId }),
+    onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'), endNote(end, sessionId),
       h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), endButtons())),
   });
 }
@@ -53,7 +54,7 @@ export function lessonWords(root, l, nextBtn) {
 export function parentWords() {
   const s = summary(bookWords(), list('attempt'));
   if (!s.known.length && !s.learning.length) return null;
-  return h('section', {}, h('h2', {}, 'Vocabulaire anglais'),
+  return h('section', { class: 'view' }, h('h2', {}, 'Vocabulaire anglais'),
     h('div', { class: 'tiles-stat' }, stat('Mots bien connus', s.known.length), stat('Mots en cours', s.learning.length), stat('Mots pas encore vus', s.unseen.length), stat('Mots à retravailler', s.missed.length)),
     h('p', { class: 'hint' }, 'Un mot est bien connu après trois bonnes réponses espacées sur plusieurs jours.'),
     s.missed.length ? accordion('Voir les mots à retravailler', wordList(s.missed), { emoji: '🔁' }) : null,

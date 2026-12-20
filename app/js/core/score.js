@@ -66,3 +66,31 @@ export function toReview(attempts) {
     return { lessonId: last.lessonId, lessonTitle: last.lessonTitle, subject: last.subject, notion: last.notion, ...totals(recent) };
   }).filter(n => n.total >= 2 && n.rate < 70).sort((a, b) => a.rate - b.rate);
 }
+
+/** Note sur 10, arrondie au demi-point. Une série de moins de 4 questions n'est pas notée. */
+export const noteOf = (good, total) => total >= 4 ? Math.round(20 * good / total) / 2 : null;
+
+/** Une note par série, de la plus ancienne à la plus récente. Seul le premier essai de chaque question compte. */
+export function seriesNotes(attempts) {
+  return [...group(counted(attempts), x => x.sessionId)].map(([id, l]) => {
+    const { correct: good, total } = totals(l), last = l.reduce((p, x) => x.at > p.at ? x : p), words = l.every(x => x.itemId?.startsWith('mot:'));
+    const title = !words ? last.lessonTitle : new Set(l.map(x => x.lessonId)).size > 1 ? 'Mes mots d’anglais' : `Mots : ${last.lessonTitle}`;
+    return { id, at: last.at, subject: last.subject, title, good, total, note: noteOf(good, total) };
+  }).filter(n => n.id && n.note != null).sort((a, b) => a.at - b.at);
+}
+
+const SKILLS = [['vocabulaire', 'Vocabulaire'], ['ecoute', 'Écouter un mot'], ['ecrire', 'Écrire un mot'], ['phrases', 'Construire des phrases'], ['grammaire', 'Grammaire et règles']];
+const skillOf = a => a.format === 'ecoute' ? 'ecoute' : a.format === 'spell' ? 'ecrire' : a.format === 'order' ? 'phrases' : a.itemId?.startsWith('mot:') || /^Vocabulaire/.test(a.notion ?? '') ? 'vocabulaire' : 'grammaire';
+const mean = l => l.length ? Math.round(10 * l.reduce((x, y) => x + y, 0) / l.length) / 10 : null;
+const RECENT = 12; // les 12 dernières réponses comptent : une ancienne erreur finit par disparaître
+
+/** Bulletin : par matière, une note par compétence et par leçon, puis la moyenne des compétences. */
+export function bulletin(attempts) {
+  const mark = l => { const t = totals([...l].sort((a, b) => a.at - b.at).slice(-RECENT)); return { note: noteOf(t.correct, t.total), total: t.total }; };
+  return [...group(counted(attempts), x => x.subject)].map(([subject, l]) => {
+    const by = group(l, skillOf), skills = SKILLS.filter(([k]) => by.has(k)).map(([k, label]) => ({ label, ...mark(by.get(k)) }));
+    const lessons = [...group(l, x => x.lessonId).values()].map(g => ({ title: g.reduce((p, x) => x.at > p.at ? x : p).lessonTitle, ...mark(g) })).filter(x => x.note != null);
+    return { subject, skills, lessons, mean: mean(skills.filter(x => x.note != null).map(x => x.note)) };
+  });
+}
+export const generalMean = b => mean(b.map(x => x.mean).filter(x => x != null));

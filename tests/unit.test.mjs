@@ -8,6 +8,7 @@ import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/qualit
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { noteOf, seriesNotes, bulletin, generalMean } from '../app/js/core/score.js';
 import { compare } from '../app/js/learn/oral.js';
 import { isNoise } from '../app/js/learn/generator.js';
 import { inEnglish, frenchHelp, meaningOf } from '../app/js/learn/english.js';
@@ -169,6 +170,19 @@ test('oral : les mots compris et les mots à redire sont séparés', () => {
   assert.deepEqual(compare('She’s my sister.', ["she's my sister"]).missed, []);
   assert.deepEqual(compare('Où habites-tu ?', ['où habites tu']).missed, []);
   assert.equal(compare('Je lis.', ['']).good, 0);
+});
+test('notes : sur 10, premier essai seulement, une par série', () => {
+  assert.deepEqual([[6, 6], [5, 6], [0, 6], [3, 8], [2, 3]].map(([a, b]) => noteOf(a, b)), [10, 8.5, 0, 4, null]);
+  const a = (sessionId, at, correct, o = {}) => ({ sessionId, at, correct, subject: 'en', lessonId: 'l1', lessonTitle: 'Un', itemId: 'q', mode: 'revision', ...o });
+  const n = seriesNotes([...[1, 1, 1, 0].map((c, i) => a('s2', 20 + i, !!c)), a('s2', 30, true, { retry: true }), ...[1, 0, 0, 0].map((c, i) => a('s1', i, !!c)), a('s3', 40, true),
+    ...[1, 1, 1, 1].map((c, i) => a('p', 50 + i, true, { mode: 'preparation' })), ...[1, 1, 1, 1].map((c, i) => a('m', 60 + i, true, { itemId: 'mot:x', lessonId: 'l' + i }))]);
+  assert.deepEqual(n.map(x => [x.id, x.note, x.title]), [['s1', 2.5, 'Un'], ['s2', 7.5, 'Un'], ['m', 10, 'Mes mots d’anglais']]);
+});
+test('bulletin : une note par compétence, puis la moyenne', () => {
+  const mk = (subject, n, good, o) => Array.from({ length: n }, (_, i) => ({ at: i, subject, lessonId: 'l', lessonTitle: 'L', notion: 'Règle', itemId: 'q', format: 'qcm', mode: 'revision', correct: i >= n - good, ...o }));
+  const b = bulletin([...mk('en', 4, 4, { itemId: 'mot:a' }), ...mk('en', 4, 2, { format: 'order' }), ...mk('en', 4, 3, { format: 'spell', itemId: 'mot:a' }), ...mk('en', 2, 2, { format: 'ecoute', itemId: 'mot:a' }), ...mk('fr', 20, 12, {})]);
+  assert.deepEqual(b[0].skills.map(k => [k.label, k.note]), [['Vocabulaire', 10], ['Écouter un mot', null], ['Écrire un mot', 7.5], ['Construire des phrases', 5]]);
+  assert.equal(b[0].mean, 7.5); assert.equal(b[1].mean, 10, 'les 12 dernières réponses seulement'); assert.equal(generalMean(b), 8.8);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

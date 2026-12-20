@@ -11,6 +11,7 @@ import { runSeries } from '../learn/exercises.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
+import { endNote, notesSection } from './notes.js';
 import { wordsCard, lessonWords } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
@@ -171,6 +172,7 @@ const STEP = {
       onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
       onFree: ({ item, answer }) => trying() || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
       onEnd: ({ good, total }) => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
+        l.mode === 'preparation' ? null : endNote({ good, total }, sessionId),
         h('p', {}, total ? `Tu as trouvé ${plural(good, 'bonne réponse', 'bonnes réponses')} du premier coup, sur ${plural(total, 'question', 'questions')}.` : 'Tes réponses sont gardées pour les vérifier ensemble.'),
         h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), btn('Continuer', finish))),
     });
@@ -208,6 +210,7 @@ export function progress(root) {
   const say = { up: `Tu progresses : ton score a gagné ${e.delta} points.`, stable: 'Ton travail est régulier. Continue comme ça !', down: 'Certaines notions demandent encore un peu d’entraînement. On les revoit ensemble.', none: 'Continue quelques exercices pour voir ton évolution ici.' }[e.status];
   add(root, h('h1', {}, 'Mes progrès'),
     h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, { up: '🌱', stable: '🌿', down: '🤝', none: '🌰' }[e.status]), h('h2', {}, say)),
+    notesSection(),
     t.total ? h('div', { class: 'tiles-stat' }, stat('Bonnes réponses depuis le début', t.correct), stat('Questions faites depuis le début', t.total), stat('Réussite depuis le début', `${t.rate} %`), stat('Questions faites ces 7 derniers jours', week.total)) : null,
     ...SUBJECTS.map(s => [s, totals(all.filter(a => a.subject === s.id))]).filter(([, x]) => x.total).map(([s, x]) => h('section', { class: 'card' }, badge(s.id), bar(x.correct, x.total, `${plural(x.correct, 'bonne réponse', 'bonnes réponses')} sur ${x.total}`))));
 }
