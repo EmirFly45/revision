@@ -72,7 +72,7 @@ export function spellParts(v) {
   return { prefix, parts: [...base], glue: '' };
 }
 
-function question(v, kind, pool, seed) {
+export function question(v, kind, pool, seed) {
   const why = `« ${v.word} » veut dire « ${v.fr} ».`;
   const ok = x => x.key !== v.key && x.fr !== v.fr && !(v.twin && x.twin === v.twin);
   const near = shuffle(pool.filter(x => ok(x) && x.lessonId === v.lessonId), v.key + seed), far = shuffle(pool.filter(x => ok(x) && x.lessonId !== v.lessonId), v.key + seed);

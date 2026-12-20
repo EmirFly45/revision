@@ -12,7 +12,7 @@ import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
-import { wordsCard, lessonWords } from './words.js';
+import { wordsCard, lessonWords, wordsToDo } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
@@ -40,12 +40,29 @@ function lessonCard(l, { withPlan } = {}) {
     l.mode === 'preparation' ? null : exBtn(l, 'soft'));
 }
 
+/** Programme du jour : les mots d'abord, puis les leçons, dans l'ordre. Un seul gros bouton dit par quoi continuer. */
+function todayCard(plan) {
+  const words = wordsToDo(), tasks = [];
+  if (words != null) tasks.push({ icon: '🧠', title: 'Mes mots d’anglais du jour', detail: words ? `${plural(words, 'mot', 'mots')}, environ 5 minutes` : 'C’est fait pour aujourd’hui.', done: !words, href: 'mots' });
+  for (const raw of plan) {
+    const l = fullLesson(raw), must = stepsOf(l).filter(s => !s.optional), next = must.find(s => !isDone(l, s.id)), left = must.filter(s => !isDone(l, s.id)).length;
+    tasks.push({ icon: subject(l.subject).icon, title: `${subject(l.subject).label} : ${l.title}`, detail: next ? `Étape suivante : ${next.label.charAt(0).toLowerCase() + next.label.slice(1)} (${left} sur ${must.length} à faire)` : 'Toutes les étapes sont faites aujourd’hui.', done: !next, href: next ? `lecon/${l.id}/${next.id}` : `lecon/${l.id}` });
+  }
+  const first = tasks.find(t => !t.done);
+  return h('section', { class: 'card today' }, h('h2', {}, '📋 Mon programme du jour'),
+    h('ol', { class: 'steps' }, tasks.map((t, i) => h('li', {}, h('a', { href: '#/' + t.href, class: `step ${t.done ? 'done' : ''} ${t === first ? 'next' : ''}` },
+      h('span', { class: 'num' }, t.done ? icon('check') : String(i + 1)), h('span', { class: 'emoji', 'aria-hidden': 'true' }, t.icon), h('span', {}, t.title, h('small', {}, t.detail)))))),
+    first ? btn(`${tasks.indexOf(first) === 0 && !tasks.some(t => t.done) ? 'Commencer' : 'Continuer'} : ${first.title}`, () => go(first.href)) : h('p', { class: 'feedback yes' }, '🌟 Ton programme du jour est terminé. Bravo ! Tu peux t’arrêter ou refaire une série.'));
+}
+
 export function home(root) {
   const all = lessons(), plan = dailyPlan(all, list('attempt')), prep = all.filter(l => l.mode === 'preparation'), name = get('reglages')?.name;
   const pending = list('document').filter(d => !d.ready).length;
   add(root, 
     h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),
     h('p', { class: 'lead' }, plan.length ? 'Voici ton plan du jour. Tu avances à ton rythme.' : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
+    plan.length ? todayCard(plan) : null,
+    plan.length ? h('h2', {}, 'Le détail') : null,
     wordsCard(),
     ...plan.map(l => lessonCard(l, { withPlan: true })),
     prep.length ? h('section', { class: 'prep' }, h('h2', {}, '🧭 Préparer le prochain cours'), h('p', {}, 'Ici, tu découvres une feuille avant de la faire en classe. Ce n’est pas une révision.'), prep.slice(0, 3).map(l => lessonCard(l))) : null,

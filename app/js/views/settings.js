@@ -1,7 +1,7 @@
 import { h, add, btn, accordion, toast, ask, download } from '../core/ui.js';
 import { get, save, device, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
 import { NUMBER, onlineNumber, updateNow } from '../core/update.js';
-import { voicesFor, chosenVoice, chooseVoice, onVoices, speak } from '../learn/voice.js';
+import { voicesFor, chosenVoice, chooseVoice, onVoices, speakPhone } from '../learn/voice.js';
 import { dayKey } from '../learn/plan.js';
 
 const again = () => dispatchEvent(new Event('hashchange'));
@@ -53,13 +53,13 @@ function voiceCard() {
   const row = (label, lang, sample) => {
     const all = voicesFor(lang);
     if (!all.length) return h('p', {}, `${label} : aucune voix n’est installée sur ce téléphone.`);
-    const pick = h('select', { onchange: () => { chooseVoice(lang, pick.value); speak(sample, lang); } },
+    const pick = h('select', { onchange: () => { chooseVoice(lang, pick.value); speakPhone(sample, lang); } },
       h('option', { value: '' }, `Choix automatique : ${name(all[0])}`), all.map(v => h('option', { value: v.voiceURI, selected: v.voiceURI === chosenVoice(lang) }, name(v))));
-    return h('div', {}, h('label', {}, label, pick), btn('Écouter cette voix', () => speak(sample, lang), 'soft small'));
+    return h('div', {}, h('label', {}, label, pick), btn('Écouter cette voix', () => speakPhone(sample, lang), 'soft small'));
   };
   const draw = () => box.replaceChildren(row('Voix anglaise', 'en-GB', 'Hello! My name is Emma. I live in a small village.'), row('Voix française', 'fr-FR', 'Bonjour ! Je suis prête à lire la leçon.'));
   draw(); onVoices(() => { if (box.isConnected) draw(); });
-  return h('section', { class: 'card' }, h('h2', {}, 'Voix'), h('p', {}, vous ? 'L’application choisit la voix la plus naturelle de ce téléphone. Vous pouvez en essayer une autre.' : 'L’application choisit la voix la plus naturelle de ce téléphone. Tu peux en essayer une autre.'), box);
+  return h('section', { class: 'card' }, h('h2', {}, 'Voix'), h('p', {}, vous ? 'Les leçons du livre ont une voix naturelle déjà enregistrée. Les cours importés utilisent la voix du téléphone, que vous pouvez choisir ici.' : 'Les leçons du livre ont une voix naturelle déjà enregistrée. Les cours importés utilisent la voix du téléphone, que tu peux choisir ici.'), box);
 }
 
 function versionCard() {

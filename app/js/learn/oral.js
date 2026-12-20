@@ -2,6 +2,7 @@
 // Rien de ce qui est dit n'est noté ni enregistré dans le suivi.
 import { h, btn, bar, icon } from '../core/ui.js';
 import { listen, listenMini, speak, stop } from './voice.js';
+import { available, installed, install, prepare, understand, SIZE } from './whisper.js';
 
 const clean = w => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]/gu, '');
 const parts = w => w.split(/[’'-]/).map(clean).filter(Boolean);
@@ -21,6 +22,7 @@ let canCorrect = true, empty = 0; // sur certains téléphones, la reconnaissanc
 
 export function oralSeries(root, sentences, lang, nextBtn) {
   let i = 0;
+  prepare();
   const show = () => {
     stop();
     const last = i === sentences.length - 1;
@@ -50,7 +52,7 @@ function card(text, lang, next) {
 
   function start() {
     stop(); out.replaceChildren(); plain();
-    return Reco() && canCorrect ? recognise() : record();
+    return !installed() && Reco() && canCorrect ? recognise() : record();
   }
 
   // 1. Le téléphone comprend la parole : correction mot par mot.
@@ -58,7 +60,7 @@ function card(text, lang, next) {
     const r = new (Reco())();
     let heard = null, failed = false, awake = false;
     r.lang = lang; r.maxAlternatives = 3; r.interimResults = true;
-    const giveUp = () => { failed = true; canCorrect = false; clearTimeout(guard); try { r.abort(); } catch { /* déjà arrêté */ } live(false); label('Parler'); message('Ce téléphone ne peut pas corriger ta voix tout seul. Appuie encore sur « Parler » : tu vas t’enregistrer, puis comparer avec le modèle.'); };
+    const giveUp = () => { failed = true; canCorrect = false; clearTimeout(guard); try { r.abort(); } catch { /* déjà arrêté */ } live(false); label('Parler'); out.replaceChildren(h('p', {}, 'Ce téléphone ne peut pas corriger ta voix tout seul. Appuie encore sur « Parler » : tu vas t’enregistrer, puis comparer avec le modèle.'), offer() ?? ''); };
     const guard = setTimeout(() => { if (!awake) giveUp(); }, 6000);
     const wake = () => { awake = true; };
     r.onaudiostart = wake;
@@ -127,22 +129,51 @@ function card(text, lang, next) {
       if (!node.isConnected) return;
       live(false);
       if (silent) return message('Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
-      self(new Blob(chunks, { type: rec.mimeType }));
+      const blob = new Blob(chunks, { type: rec.mimeType });
+      installed() ? check(blob) : self(blob);
     };
     active = end; meter.hidden = !an;
     live(true); tell('🔴 Parle maintenant, je t’enregistre.');
     rec.start();
   }
 
-  function self(blob) {
+  // La correction est faite par le téléphone lui-même, sans internet.
+  async function check(blob) {
+    talk.disabled = true;
+    out.replaceChildren(h('div', { class: 'feedback learn' }, h('strong', {}, '⏳ Je corrige ta phrase…'), h('p', {}, 'La première fois, cela peut prendre quelques secondes.')));
+    let heard = null;
+    try { heard = await understand(blob, lang); } catch (e) { console.warn('Correction orale :', e.message); }
+    talk.disabled = false;
+    if (!node.isConnected) return;
+    if (heard == null) return self(blob, 'La correction n’a pas marché cette fois.');
+    if (!/\p{L}/u.test(heard) || /^\s*[[(]/.test(heard)) return message('Je n’ai pas compris de mots. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
+    correct(compare(text, [heard]));
+    out.firstChild.append(hearMe(blob));
+  }
+  function hearMe(blob) {
+    const audio = new Audio(URL.createObjectURL(blob));
+    return btn('Écouter ma voix', () => { stop(); audio.currentTime = 0; audio.play().catch(() => {}); }, 'soft');
+  }
+  function offer() {
+    if (!available() || installed()) return null;
+    const box = h('div', { class: 'info' }), go = btn('Activer la correction', async () => {
+      go.remove(); const t = h('p', { 'aria-live': 'polite' }, 'Téléchargement : 0 %'); box.append(t);
+      try { await install(p => { t.textContent = p < 99 ? `Téléchargement : ${p} %` : 'Je prépare la correction…'; }); box.replaceChildren(h('p', {}, '✅ La correction est prête. Appuie sur « Parler ».')); }
+      catch { t.textContent = 'L’installation n’a pas marché. Vérifie la connexion, puis essaie encore.'; box.append(go); }
+    }, 'soft');
+    box.append(h('p', {}, `Le téléphone peut apprendre à corriger ta voix. Il doit télécharger ${SIZE} Mo, une seule fois. Utilise le Wi-Fi. Ta voix reste sur ce téléphone.`), go);
+    return box;
+  }
+
+  function self(blob, why = null) {
     const audio = new Audio(URL.createObjectURL(blob)), playing = h('p', { class: 'hint' }, '');
     audio.onended = () => { playing.textContent = ''; };
     out.replaceChildren(h('div', { class: 'feedback learn' }, h('strong', {}, 'Compare ta voix avec le modèle.'),
-      h('p', {}, 'Sur ce téléphone, l’application ne peut pas corriger ta voix. C’est toi qui compares, seul ou avec un adulte.'),
+      h('p', {}, `${why ? why + ' ' : ''}C’est toi qui compares, seul ou avec un adulte.`),
       btn('1. Écouter le modèle', () => { audio.pause(); speak(text, lang); }, 'soft'),
       btn('2. Écouter ma voix', () => { stop(); audio.currentTime = 0; playing.textContent = 'Tu entends ta voix…'; audio.play().catch(() => { playing.textContent = 'La lecture n’a pas démarré. Appuie encore une fois.'; }); }, 'soft'), playing,
       h('strong', {}, 'Est-ce que les deux se ressemblent ?'),
-      h('div', { class: 'row' }, btn('Oui', () => { audio.pause(); message('✅ Très bien ! Tu peux passer à la suite.'); invite(); next.scrollIntoView({ block: 'center' }); }), btn('Non, je recommence', () => { audio.pause(); again(); }, 'soft'))));
+      h('div', { class: 'row' }, btn('Oui', () => { audio.pause(); message('✅ Très bien ! Tu peux passer à la suite.'); invite(); next.scrollIntoView({ block: 'center' }); }), btn('Non, je recommence', () => { audio.pause(); again(); }, 'soft'))), offer() ?? '');
     out.scrollIntoView({ block: 'nearest' });
   }
 

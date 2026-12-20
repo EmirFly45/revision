@@ -24,6 +24,14 @@ export function trainWords(root, picked, pool, endButtons) {
   });
 }
 
+/** Mots à travailler aujourd'hui (0 quand c'est fait). null s'il n'y a pas assez de mots. */
+export function wordsToDo() {
+  const words = bookWords();
+  if (words.length < 3) return null;
+  const { due, fresh } = todayWords(words, list('attempt'));
+  return due.length + fresh.length;
+}
+
 /** Carte de l'accueil. */
 export function wordsCard() {
   const words = bookWords(), attempts = list('attempt');

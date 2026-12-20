@@ -8,6 +8,7 @@ import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/qualit
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { allTexts } from '../tools/voix.mjs';
 import { noteOf, seriesNotes, bulletin, generalMean } from '../app/js/core/score.js';
 import { compare } from '../app/js/learn/oral.js';
 import { isNoise } from '../app/js/learn/generator.js';
@@ -183,6 +184,16 @@ test('bulletin : une note par compétence, puis la moyenne', () => {
   const b = bulletin([...mk('en', 4, 4, { itemId: 'mot:a' }), ...mk('en', 4, 2, { format: 'order' }), ...mk('en', 4, 3, { format: 'spell', itemId: 'mot:a' }), ...mk('en', 2, 2, { format: 'ecoute', itemId: 'mot:a' }), ...mk('fr', 20, 12, {})]);
   assert.deepEqual(b[0].skills.map(k => [k.label, k.note]), [['Vocabulaire', 10], ['Écouter un mot', null], ['Écrire un mot', 7.5], ['Construire des phrases', 5]]);
   assert.equal(b[0].mean, 7.5); assert.equal(b[1].mean, 10, 'les 12 dernières réponses seulement'); assert.equal(generalMean(b), 8.8);
+});
+test('voix enregistrées : chaque texte des leçons a un son valable', () => {
+  const dir = new URL('../app/voix/', import.meta.url), { packs, clips } = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8'));
+  const data = packs.map(p => readFileSync(new URL(p, dir)));
+  assert.deepEqual(allTexts().filter(t => !clips[t.key]).map(t => t.text), [], 'textes sans voix : voir docs/VOIX.md');
+  for (const [n, from, size] of Object.values(clips)) {
+    assert.ok(size > 800 && from + size <= data[n].length);
+    assert.ok(data[n][from] === 0xff && (data[n][from + 1] & 0xe0) === 0xe0, 'début de son MP3');
+  }
+  assert.deepEqual(readdirSync(dir).sort(), [...packs, 'index.json'].sort());
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

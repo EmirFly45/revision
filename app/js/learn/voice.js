@@ -1,6 +1,7 @@
-// Voix modèle : lecture à voix haute avec les voix du téléphone.
+// Voix modèle. Les leçons fournies ont une voix naturelle enregistrée ; les autres textes utilisent la voix du téléphone.
 import { h, icon, toast } from '../core/ui.js';
 import { device } from '../core/store.js';
+import { recording } from './recorded.js';
 
 const synth = globalThis.speechSynthesis;
 let current = null, after = null; // after : prévenu une seule fois, à la fin (true) ou à l'arrêt (false) de la lecture
@@ -8,7 +9,35 @@ let current = null, after = null; // after : prévenu une seule fois, à la fin 
 export const isMuted = () => device.get('muted') === true;
 export function setMuted(m) { device.set('muted', m); if (m) stop(); }
 const settle = finished => { const f = after; after = null; current = null; f?.(finished); };
-export function stop() { synth?.cancel(); settle(false); }
+export function stop() { synth?.cancel(); hush(); settle(false); }
+
+// Un seul lecteur audio pour toute l'application : l'iPhone l'autorise après un premier appui, puis il peut enchaîner les phrases.
+const player = globalThis.Audio ? new Audio() : null;
+const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+let clipUrl = null, turn = 0;
+function hush() { turn++; if (!player) return; player.onended = player.onerror = null; player.pause(); }
+/** Joue la voix enregistrée. Si elle ne démarre pas, la voix du téléphone prend le relais. */
+function playClip(rec, slow, done, fallback) {
+  const me = turn;
+  after = done;
+  const start = blob => {
+    if (me !== turn) return;
+    let over = false;
+    const fail = e => { if (over || me !== turn) return; over = true; hush(); after = null; if (e?.name === 'NotAllowedError') { toast('Appuie encore une fois pour écouter.'); done?.(false); } else fallback(); };
+    const old = clipUrl; // l'ancien son est libéré seulement quand le nouveau le remplace
+    clipUrl = URL.createObjectURL(blob);
+    player.src = clipUrl;
+    if (old) URL.revokeObjectURL(old);
+    player.preservesPitch = player.webkitPreservesPitch = true;
+    player.defaultPlaybackRate = player.playbackRate = slow ? 0.7 : 1;
+    player.onended = () => { if (me === turn) settle(true); };
+    player.onerror = fail;
+    player.play().catch(fail);
+  };
+  if (rec.now) return start(rec.now);
+  player.src = SILENCE; player.play().catch(() => {}); // garde l'autorisation donnée par l'appui pendant le chargement
+  rec.later.then(start, () => { if (me === turn) { after = null; fallback(); } });
+}
 
 const norm = v => v.lang.replace('_', '-'), kind = v => `${v.name} ${v.voiceURI}`;
 // Voix robotiques ou fantaisistes livrées avec l'iPhone et le Mac : jamais choisies si une autre existe.
@@ -37,6 +66,15 @@ synth?.getVoices(); // certains téléphones ne chargent les voix qu'après un p
 export function speak(text, lang = 'fr-FR', slow = false, done = null) {
   const no = message => { toast(message); return false; };
   if (isMuted()) return no('Le son est coupé. Appuie sur le haut-parleur en haut pour l’activer.');
+  stop();
+  const rec = player && recording(text, lang);
+  if (rec) { playClip(rec, slow, done, () => speakPhone(text, lang, slow, done) || done?.(false)); return true; }
+  return speakPhone(text, lang, slow, done);
+}
+
+/** Voix du téléphone seulement : textes sans enregistrement, et essai des voix dans les réglages. */
+export function speakPhone(text, lang, slow = false, done = null) {
+  const no = message => { toast(message); return false; };
   if (!synth) return no('Ce téléphone ne propose pas de lecture à voix haute.');
   synth.cancel(); settle(false);
   const u = new SpeechSynthesisUtterance(text.replace(/…/g, ', ').replace(/·/g, ''));

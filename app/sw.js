@@ -1,15 +1,16 @@
 // Mode hors ligne. VERSION est calculée par « node tools/version.mjs » : ne pas la modifier à la main.
-const VERSION = '8d5c2bfd74';
-const NUMBER = 15; // numéro lisible, affiché dans les réglages
-const SHELL = 'revision-' + VERSION, LIBS = 'revision-bibliotheques-1';
+const VERSION = 'e851eb21cd';
+const NUMBER = 16; // numéro lisible, affiché dans les réglages
+const SHELL = 'revision-' + VERSION, LIBS = 'revision-bibliotheques-1', VOICES = 'revision-voix';
 const FILES = [
   './', 'config.js', 'manifest.webmanifest', 'css/app.css', 'js/app.js',
   'js/core/db.js', 'js/core/quality.js', 'js/core/score.js', 'js/core/store.js', 'js/core/supabase.js', 'js/core/sync.js', 'js/core/ui.js', 'js/core/update.js', 'js/core/version.js',
   'js/content/english1.js', 'js/content/lessons.js', 'js/content/subjects.js',
   'js/import/ocr.js', 'js/import/pdf.js', 'js/import/photo.js', 'js/import/scanner.js',
-  'js/learn/animations.js', 'js/learn/exercises.js', 'js/learn/generator.js', 'js/learn/guide.js', 'js/learn/plan.js', 'js/learn/reader.js', 'js/learn/oral.js', 'js/learn/voice.js', 'js/learn/english.js', 'js/learn/words.js',
+  'js/learn/animations.js', 'js/learn/exercises.js', 'js/learn/generator.js', 'js/learn/guide.js', 'js/learn/plan.js', 'js/learn/reader.js', 'js/learn/oral.js', 'js/learn/recorded.js', 'js/learn/voice.js', 'js/learn/whisper.js', 'js/learn/whisper-worker.js', 'js/learn/english.js', 'js/learn/words.js',
   'js/views/import.js', 'js/views/notes.js', 'js/views/parent.js', 'js/views/settings.js', 'js/views/student.js', 'js/views/words.js',
   'vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2',
+  'voix/index.json',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
@@ -19,7 +20,10 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('revision-') && k !== SHELL && k !== LIBS) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('revision-') && k !== SHELL && k !== LIBS && k !== VOICES) await caches.delete(k);
+  // Les voix déjà téléchargées restent d'une version à l'autre ; seules celles qui ont changé sont effacées.
+  const { packs } = await (await caches.match(new URL('voix/index.json', self.registration.scope).href)).json(), box = await caches.open(VOICES);
+  for (const r of await box.keys()) if (!packs.includes(r.url.split('/').pop())) await box.delete(r);
   await self.clients.claim();
 })()));
 
@@ -35,6 +39,7 @@ self.addEventListener('fetch', e => {
     const res = await fetch(e.request);
     // Les grosses bibliothèques (lecture des PDF et des photos) sont gardées après leur première utilisation.
     if (res.ok && path.startsWith('vendor/')) { const copy = res.clone(); e.waitUntil(caches.open(LIBS).then(c => c.put(e.request, copy))); }
+    if (res.ok && /^voix\/.+\.bin$/.test(path)) { const copy = res.clone(); e.waitUntil(caches.open(VOICES).then(c => c.put(e.request, copy))); }
     return res;
   })());
 });

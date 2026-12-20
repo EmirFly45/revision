@@ -47,5 +47,7 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 25 | **Voix.** Dans les réglages, changer la voix anglaise | Un exemple est lu avec la nouvelle voix, puis les leçons l'utilisent |
 | 26 | **Parler.** Ouvrir « Je m'entraîne à parler » et répéter une phrase | Un cadre rouge et un message montrent que le téléphone écoute. Ensuite, les mots à redire sont en rouge, ou l'élève compare sa voix avec le modèle |
 | 27 | **Notes.** Terminer une série, puis ouvrir « Progrès » | La note sur 10 s'affiche à la fin, puis dans la courbe de l'élève et dans le suivi du parent |
+| 28 | **Voix naturelle.** Écouter un mot, une question et « Voir en français » dans une leçon du livre | La voix est naturelle, britannique en anglais. « Lentement » ralentit sans déformer |
+| 29 | **Correction orale.** Dans « Je m'entraîne à parler », activer la correction en Wi-Fi, puis répéter une phrase | Le téléphone affiche ce qu'il a compris, les mots justes en vert et les mots à redire en rouge, même sans internet |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

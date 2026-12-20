@@ -5,6 +5,7 @@ import { home, lessonView, stepView, courses, progress } from './views/student.j
 import { wordsView } from './views/words.js';
 import { addView, checkView, docView } from './views/import.js';
 import { dashboard } from './views/parent.js';
+import { preload } from './learn/recorded.js';
 import { startUpdates, applyUpdate } from './core/update.js';
 import { settings, welcome } from './views/settings.js';
 
@@ -57,3 +58,5 @@ try { await init(); render(); }
 catch (e) { console.error(e); main.replaceChildren(h('h1', {}, 'Le stockage de ce navigateur est bloqué.'), h('p', {}, 'Ouvrez l’application en dehors de la navigation privée, puis réessayez.')); }
 
 startUpdates(() => LIVE.has(route));
+// Les voix des leçons se téléchargent en arrière-plan : la lecture marche ensuite sans connexion.
+setTimeout(() => { if (device.get('role') === 'eleve') preload(); }, 5000);
