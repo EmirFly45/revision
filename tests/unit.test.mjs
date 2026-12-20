@@ -8,6 +8,7 @@ import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/qualit
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { wordsOf, levels, todayWords, moreWords, wordSeries, spellParts, summary } from '../app/js/learn/words.js';
 import { detectCorners, rectify, enhance, legibility, homography } from '../app/js/import/scanner.js';
 import { itemsToText, buildPdf } from '../app/js/import/pdf.js';
 
@@ -88,6 +89,38 @@ test('leçons du livre d’anglais : une seule bonne réponse, mots distincts, e
   }
   const essai = [{ lessonId: 'ex-en-be', at: Date.now(), correct: false, notion: 'n', mode: 'revision' }];
   for (const a of [[], essai]) assert.equal(dailyPlan([...EXAMPLES, ...ENGLISH1], a).find(l => l.subject === 'en').id, ENGLISH1[0].id);
+});
+test('mots du jour : peu de nouveaux mots, rappels espacés, questions de plus en plus exigeantes', () => {
+  const words = wordsOf([...EXAMPLES, ...ENGLISH1]), t0 = new Date(2026, 11, 1, 17).getTime(), day = n => t0 + n * DAY;
+  assert.ok(words.length > 100 && words.every(w => w.fr && w.lessonId.startsWith('en1-')));
+  const ans = (w, at, correct = true, o = {}) => ({ itemId: 'mot:' + w.key, at, correct, ...o });
+  const first = todayWords(words, [], t0);
+  assert.equal(first.due.length, 0); assert.equal(first.fresh.length, 4);
+  const w = first.fresh[0], log = first.fresh.map(x => ans(x, t0));
+  assert.deepEqual(todayWords(words, log, t0 + 6e4), { due: [], fresh: [] }, 'rien de plus le même jour');
+  const box = l => levels(l).get(w.key).box;
+  assert.equal(box([ans(w, t0), ans(w, t0 + 1), ans(w, t0 + 2)]), 1, 'répéter le même jour ne fait monter qu’une fois');
+  assert.equal(todayWords(words, log, day(1)).due.length, 4);
+  const good = [ans(w, t0), ans(w, day(1)), ans(w, day(4))];
+  assert.equal(box(good), 3); assert.equal(summary(words, good).known.length, 1);
+  const miss = [...good, ans(w, day(11), false), ans(w, day(11), true, { retry: true })];
+  assert.equal(box(miss), 2); assert.equal(summary(words, miss).missed[0].key, w.key); assert.ok(todayWords(words, miss, day(11) + 1).due.includes(w));
+  const type = (l, audio) => wordSeries([w], words, l, { audio })[0];
+  assert.ok(type([]).intro); assert.equal(wordSeries([w], words, []).length, 2);
+  assert.ok(type([ans(w, t0)], true).audio); assert.equal(type([ans(w, t0)], false).audio, undefined);
+  assert.equal(type(good.slice(0, 2)).type, 'spell');
+  assert.ok(moreWords(words.slice(0, 8), log, t0 + 6e4).length >= 4);
+});
+test('mots du jour : chaque question possible est correcte', () => {
+  const words = wordsOf(ENGLISH1), t0 = Date.UTC(2026, 11, 1, 12);
+  for (const n of [0, 1, 2, 3, 4]) for (const v of words) {
+    const at = [0, 1, 4, 11].slice(0, n).map(d => ({ itemId: 'mot:' + v.key, at: t0 + d * DAY, correct: true }));
+    for (const i of wordSeries([v], words, at, { audio: true })) {
+      assert.deepEqual(lintItem(i), [], i.q);
+      if (i.type === 'spell') { assert.equal(i.prefix + i.parts.join(i.glue), v.word); assert.ok(i.parts.length >= 2 && i.parts.length <= 8, v.word + ' ' + i.parts.length); }
+    }
+  }
+  assert.deepEqual(spellParts({ word: 'a firefighter', syll: 'a FIRE·figh·ter' }).parts, ['fire', 'figh', 'ter']);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

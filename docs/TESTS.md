@@ -38,5 +38,7 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 16 | **Départ des exercices.** Toucher « Faire les exercices » depuis l'accueil, « Cours » et une leçon | La première question s'ouvre directement |
 | 17 | **Essai du parent.** Faire une série sur le téléphone du parent | Un message le signale. Les résultats de l'enfant ne changent pas |
 | 18 | **Leçons du livre d'anglais.** Ouvrir « Cours », puis « Anglais » | Les 15 leçons de l'Unit 1 apparaissent avec les pages du livre. La première est proposée dans le plan du jour |
+| 19 | **Mots du jour.** Depuis l'accueil de l'élève, toucher « Travailler mes mots » | 4 nouveaux mots au maximum, montrés avant d'être demandés. Le lendemain, ils reviennent avec une autre question |
+| 20 | **Suivi du vocabulaire.** Après cette série, ouvrir le suivi du parent | Les mots connus, en cours et à retravailler sont comptés |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

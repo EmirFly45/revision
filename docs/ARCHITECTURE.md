@@ -81,3 +81,7 @@ La structure des données se complète, elle ne se remplace pas : un nouveau cha
 ## Leçons alignées sur le livre d'anglais
 
 `app/js/content/english1.js` contient les leçons de l'Unit 1. Seuls les thèmes, les mots à connaître et les numéros de page viennent du livre. Les phrases et les exercices sont originaux : le site est public, il ne faut jamais y recopier une page du livre. Pour ajouter une unité, créer un fichier du même format, puis l'ajouter à `lessons()` dans `student.js`, à `FILES` dans `sw.js` et aux tests.
+
+## Vocabulaire espacé
+
+`learn/words.js` choisit les mots et prépare les questions, `views/words.js` les affiche. Le niveau d'un mot se calcule à partir des réponses déjà synchronisées (`itemId` commençant par `mot:`) : aucune nouvelle table. Rappels après 1, 3, 7, 14 et 30 jours. Un mot est « bien connu » au niveau 3.

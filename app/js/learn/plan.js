@@ -7,13 +7,13 @@ export const dayKey = (t = Date.now()) => {
 export const stepId = (lessonId, step, day = dayKey()) => `pas:${day}:${lessonId}:${step}`;
 
 const STEPS = {
-  consignes: ['Je découvre les consignes', '🧭'], fiche: ['Je lis la fiche repère', '📄'], vocab: ['Je découvre les mots', '🖼️'],
+  consignes: ['Je découvre les consignes', '🧭'], fiche: ['Je lis la fiche repère', '📄'], vocab: ['Je découvre les mots', '🖼️'], mots: ['Je m’entraîne sur les mots', '🧠'],
   anim: ['Je regarde la règle en action', '🎬'], questions: ['Je fais les exercices', '✏️'], oral: ['Je m’entraîne à parler', '🎤'],
 };
 /** Étapes réellement disponibles. En préparation, les mots et les consignes viennent AVANT les exercices. */
 export function stepsOf(l) {
-  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : ['fiche', 'vocab', 'anim', 'questions', 'oral'];
-  const has = { consignes: l.consignes?.length, fiche: l.fiche?.length, vocab: l.vocab?.length, anim: l.anim, questions: l.items?.length, oral: l.speak?.filter(Boolean).length };
+  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : ['fiche', 'vocab', 'mots', 'anim', 'questions', 'oral'];
+  const has = { consignes: l.consignes?.length, fiche: l.fiche?.length, vocab: l.vocab?.length, mots: l.subject === 'en' && l.vocab?.filter(v => v.fr).length >= 3, anim: l.anim, questions: l.items?.length, oral: l.speak?.filter(Boolean).length };
   return order.filter(s => has[s]).map(s => ({ id: s, label: STEPS[s][0], icon: STEPS[s][1], optional: s === 'oral' }));
 }
 

@@ -38,6 +38,23 @@ const FORMATS = {
     return root;
   },
 
+  // Écrire un mot anglais avec ses lettres ou ses syllabes : pas de clavier, donc pas de faute de frappe.
+  spell(it, done) {
+    let bank = shuffle(it.parts.map(t => ({ t })), it.id);
+    if (bank.every((p, i) => p.t === it.parts[i])) bank = [...bank.slice(1), bank[0]];
+    const built = [], line = h('div', { class: 'line', 'aria-label': 'Ton mot', lang: 'en' }), pool = h('div', { class: 'tiles', lang: 'en' });
+    const join = l => l.map(p => p.t).join(it.glue);
+    const check = btn('Vérifier mon mot', () => { root.querySelectorAll('button').forEach(b => { b.disabled = true; }); done(join(built) === it.parts.join(it.glue)); });
+    const draw = () => {
+      line.replaceChildren(...[it.prefix && h('strong', {}, it.prefix.trim()), ...built.map(p => btn(p.t, () => { built.splice(built.indexOf(p), 1); draw(); }, 'tile')), !built.length && h('span', { class: 'hint', lang: 'fr' }, 'Appuie sur les morceaux dans le bon ordre.')].filter(Boolean));
+      pool.replaceChildren(...bank.filter(p => !built.includes(p)).map(p => btn(p.t, () => { built.push(p); draw(); }, 'tile')));
+      check.disabled = built.length < it.parts.length;
+    };
+    const root = h('div', {}, line, pool, check);
+    draw();
+    return root;
+  },
+
   match(it, done) {
     const right = shuffle(it.pairs.map((p, i) => ({ t: p[1], i })), it.id + 'd');
     let sel = null, left = it.pairs.length, errors = 0;
@@ -86,6 +103,13 @@ const FORMATS = {
 
 function mark(b, cls, text) { b.classList.add(cls); b.append(h('small', {}, text)); }
 
+/** Un mot nouveau est montré avant d'être demandé. */
+function introCard(v, go) {
+  return h('section', { class: 'card vocab' }, h('p', { class: 'tag' }, 'Regarde et écoute ce mot.'), v.emoji && h('div', { class: 'picture' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, v.emoji)),
+    h('h2', { lang: 'en' }, v.word), h('p', { class: 'trad' }, v.fr), listen(v.word, 'en-GB', 'Écouter le mot'),
+    v.ex && h('div', { class: 'exemple' }, h('p', { lang: 'en' }, v.ex), v.exFr && h('p', { class: 'trad' }, v.exFr), listen(v.ex, 'en-GB', 'Écouter la phrase')), btn('J’ai bien regardé', go));
+}
+
 const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’est juste, bien joué !'];
 
 /**
@@ -99,7 +123,12 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd }) {
   function show() {
     stop();
     if (i >= queue.length) return onEnd({ good, total: first });
-    const { item, retry } = queue[i], lang = voice(item), inside = quoted(item.q);
+    const { item, retry } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
+    if (item.intro && !queue[i].seen) {
+      queue[i].seen = true;
+      root.replaceChildren(bar(i, queue.length, `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show));
+      return scrollTo(0, 0);
+    }
     const feedback = h('div', { 'aria-live': 'polite' });
     const body = FORMATS[item.type](item, (ok, answer) => {
       if (ok === null) onFree?.({ item, answer });
@@ -111,19 +140,23 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd }) {
       feedback.replaceChildren(h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
         h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Regarde l’explication.'),
         h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
-        ok === false && item.type === 'order' && h('p', { class: 'model', lang: item.lang }, item.answer),
-        item.type === 'order' || item.sentence ? listen(item.answer && item.type === 'order' ? item.answer : item.sentence, lang, 'Écouter la phrase') : null, next));
+        item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
+        ok === false && built && h('p', { class: 'model', lang: item.lang }, item.answer),
+        built || item.sentence ? listen(item.answer && built ? item.answer : item.sentence, lang, item.id.startsWith('mot:') ? 'Écouter le mot' : 'Écouter la phrase') : null, next));
       feedback.scrollIntoView({ block: 'nearest' });
       next.focus({ preventScroll: true });
     });
     root.replaceChildren(bar(i, queue.length, `Question ${i + 1} sur ${queue.length}`),
       h('section', { class: 'card question' },
         retry && h('p', { class: 'tag' }, 'On essaie cette question encore une fois, pour s’entraîner.'),
+        item.showPic && item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
         h('h2', {}, item.q),
-        h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', item.lang === 'en' ? 'Écouter la consigne' : 'Écouter la question'),
-          item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null),
+        h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', item.audio || (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
+          item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null,
+          item.audio ? listen(item.audio, 'en-GB', 'Écouter le mot') : null),
         body, feedback));
     scrollTo(0, 0);
+    if (item.audio) speak(item.audio, 'en-GB');
   }
   show();
 }

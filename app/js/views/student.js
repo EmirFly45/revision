@@ -10,6 +10,7 @@ import { stepsOf, stepId, dailyPlan, pickItems, dayKey } from '../learn/plan.js'
 import { runSeries } from '../learn/exercises.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak, speakPractice } from '../learn/voice.js';
+import { wordsCard, lessonWords } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
@@ -19,6 +20,7 @@ export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
 /** Sur le téléphone du parent, on essaie les exercices : rien n'entre dans les résultats de l'élève. */
+export const PARENT_NOTE = 'Vous êtes sur le téléphone du parent. Vos réponses ne comptent pas dans les résultats de votre enfant.';
 const trying = () => device.get('role') === 'parent';
 const isDone = (l, s) => !!get(stepId(l.id, s));
 
@@ -42,6 +44,7 @@ export function home(root) {
   add(root, 
     h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),
     h('p', { class: 'lead' }, plan.length ? 'Voici ton plan du jour. Tu avances à ton rythme.' : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
+    wordsCard(),
     ...plan.map(l => lessonCard(l, { withPlan: true })),
     prep.length ? h('section', { class: 'prep' }, h('h2', {}, '🧭 Préparer le prochain cours'), h('p', {}, 'Ici, tu découvres une feuille avant de la faire en classe. Ce n’est pas une révision.'), prep.slice(0, 3).map(l => lessonCard(l))) : null,
     pending ? h('p', { class: 'info' }, `${plural(pending, 'document attend', 'documents attendent')} une relecture. Tu les trouves dans « Cours ».`) : null);
@@ -136,6 +139,8 @@ const STEP = {
     draw();
   },
 
+  mots(root, l, { nextBtn }) { lessonWords(root, l, nextBtn); },
+
   anim(root, l, { nextBtn }) { add(root, animation(l.anim), nextBtn); },
 
   consignes(root, l, { nextBtn }) {
@@ -157,7 +162,7 @@ const STEP = {
 
   questions(root, l, { finish }) {
     const items = pickItems(l.items, list('attempt').filter(a => a.lessonId === l.id)), sessionId = uid();
-    if (trying()) add(root, h('p', { class: 'info' }, 'Vous êtes sur le téléphone du parent. Vos réponses ne comptent pas dans les résultats de votre enfant.'));
+    if (trying()) add(root, h('p', { class: 'info' }, PARENT_NOTE));
     else if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
     const box = h('div', {}); add(root, box);
     runSeries(box, items, {
