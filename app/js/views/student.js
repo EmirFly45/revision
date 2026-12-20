@@ -7,6 +7,7 @@ import { fullLesson, pairOf } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
 import { reader } from '../learn/reader.js';
 import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
+import { autoSyll } from '../learn/syllables.js';
 import { runSeries } from '../learn/exercises.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
@@ -134,10 +135,10 @@ const STEP = {
     let i = 0;
     const lang = subject(l.subject).voice, code = l.subject === 'en' ? 'en' : 'fr';
     const draw = () => {
-      const v = l.vocab[i], cid = `carte:${l.id}:${v.word}`, own = get(cid) ?? {}, syll = own.syll || v.syll;
+      const v = l.vocab[i], cid = `carte:${l.id}:${v.word}`, own = get(cid) ?? {}, auto = v.syll || autoSyll(v.word, code), syll = own.syll || auto, parent = device.get('role') === 'parent';
       const pic = own.image ? h('img', { src: own.image, alt: v.fr || v.word }) : v.emoji ? h('span', { class: 'pic', role: 'img', 'aria-label': v.fr || v.word }, v.emoji) : h('span', { class: 'nopic' }, 'Ajoute une photo pour mieux retenir ce mot.');
       const file = h('input', { type: 'file', accept: 'image/*', class: 'sr', onchange: async e => { const f = e.target.files[0]; if (f) { try { await save('card', cid, { ...own, image: await shrinkPhoto(f, 480) }); draw(); } catch { toast('Cette image n’a pas pu être lue. Choisis une autre photo.'); } } } });
-      const inSyll = h('input', { type: 'text', value: syll ?? '', placeholder: code === 'en' ? 'PEN·cil' : 'car·ta·ble', autocapitalize: 'off', spellcheck: false, 'aria-label': 'Découpe en syllabes' });
+      const inSyll = h('input', { type: 'text', value: syll, autocapitalize: 'off', spellcheck: false });
       root.replaceChildren(bar(i + 1, l.vocab.length, `Mot ${i + 1} sur ${l.vocab.length}`),
         h('article', { class: 'card vocab' }, h('div', { class: 'picture' }, pic),
           h('h2', { lang: code }, v.word), code === 'en' || v.fr ? h('p', { class: 'trad' }, v.fr) : null,
@@ -147,11 +148,14 @@ const STEP = {
           })),
           listen(v.word, lang, 'Écouter le mot'),
           v.ex && h('div', { class: 'exemple' }, h('p', { lang: code }, v.ex), v.exFr && h('p', { class: 'trad' }, v.exFr), listen(v.ex, lang, 'Écouter la phrase')),
-          accordion('Personnaliser cette carte', [
-            h('label', { class: 'btn soft' }, 'Choisir une photo', file),
-            own.image && btn('Retirer ma photo', async () => { await save('card', cid, { ...own, image: null }); draw(); }, 'soft'),
-            h('label', {}, code === 'en' ? 'Découpe en syllabes (mets en majuscules la syllabe accentuée)' : 'Découpe en syllabes (sépare avec un point médian ou un tiret)', inSyll),
-            btn('Enregistrer la découpe', async () => { await save('card', cid, { ...own, syll: inSyll.value.trim().replace(/[-.]/g, '·') }); draw(); }, 'soft'),
+          // Replié par défaut. L'élève peut seulement ajouter une photo ; la découpe se corrige sur le téléphone du parent.
+          accordion(parent ? 'Personnaliser cette carte' : 'Ajouter ma photo', [
+            h('label', { class: 'btn soft' }, own.image ? 'Changer la photo' : 'Choisir une photo', file),
+            own.image && btn('Retirer la photo', async () => { await save('card', cid, { ...own, image: null }); draw(); }, 'soft'),
+            parent && h('label', {}, code === 'en' ? 'Découpe en syllabes de « ' + v.word + ' ». Séparez avec un point ; mettez en majuscules la syllabe accentuée.' : 'Découpe en syllabes de « ' + v.word + ' ». Séparez les syllabes avec un point.', inSyll),
+            parent && h('p', { class: 'hint' }, own.syll ? 'Cette découpe a été corrigée à la main.' : v.syll ? 'Cette découpe vient de la leçon.' : 'Cette découpe a été faite automatiquement. Vérifiez-la.'),
+            parent && btn('Enregistrer la découpe', async () => { const t = inSyll.value.trim().replace(/[.\-•]/g, '·'); if (t.replace(/[·\s]/g, '').toLowerCase() !== v.word.replace(/[\s-]/g, '').toLowerCase()) return toast(`La découpe doit garder toutes les lettres de « ${v.word} ».`); await save('card', cid, { ...own, syll: t === auto ? null : t }); toast('La découpe est enregistrée. Elle sera envoyée sur les autres téléphones.'); draw(); }, 'soft'),
+            parent && own.syll && btn('Revenir à la découpe d’origine', async () => { await save('card', cid, { ...own, syll: null }); draw(); }, 'soft'),
           ])),
         h('div', { class: 'row' }, i > 0 && btn('Mot précédent', () => { i--; draw(); }, 'soft'), i + 1 < l.vocab.length ? btn('Mot suivant', () => { i++; draw(); }) : nextBtn));
     };

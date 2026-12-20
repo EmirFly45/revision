@@ -10,6 +10,7 @@ import { guide, langOf } from '../app/js/learn/guide.js';
 import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
 import { allTexts } from '../tools/voix.mjs';
 import { noteOf, seriesNotes, bulletin, generalMean } from '../app/js/core/score.js';
+import { autoSyll } from '../app/js/learn/syllables.js';
 import { compare } from '../app/js/learn/oral.js';
 import { isNoise } from '../app/js/learn/generator.js';
 import { inEnglish, frenchHelp, meaningOf } from '../app/js/learn/english.js';
@@ -194,6 +195,13 @@ test('voix enregistrées : chaque texte des leçons a un son valable', () => {
     assert.ok(data[n][from] === 0xff && (data[n][from + 1] & 0xe0) === 0xe0, 'début de son MP3');
   }
   assert.deepEqual(readdirSync(dir).sort(), [...packs, 'index.json'].sort());
+});
+test('découpe automatique en syllabes', () => {
+  const fr = ['car·ta·ble', 'ca·hier', 'cho·co·lat', 'pro·fes·seur', 'or·di·na·teur', 'ta·ble'], en = ['a pen·cil', 'tea·cher', 'a sur·name', 'desk', 'straight', 'a nick·name', 'freck·les', 'glas·ses', 'a com·pu·ter'];
+  for (const x of fr) assert.equal(autoSyll(x.replace(/·/g, ''), 'fr'), x);
+  for (const x of en) assert.equal(autoSyll(x.replace(/·/g, ''), 'en-GB'), x);
+  for (const l of [...EXAMPLES, ...ENGLISH1].map(fullLesson)) for (const v of l.vocab ?? []) // la découpe garde toujours toutes les lettres
+    assert.equal(autoSyll(v.word, l.subject).replace(/·/g, ''), v.word);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

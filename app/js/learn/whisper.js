@@ -57,5 +57,5 @@ export async function toSamples(blob) {
 }
 export async function understand(blob, lang) {
   const audio = await toSamples(blob);
-  return ask({ audio, lang: lang.slice(0, 2) }, 45_000);
+  return ask({ audio, lang: lang.slice(0, 2) }, 90_000); // la première correction peut être lente sur un vieux téléphone
 }

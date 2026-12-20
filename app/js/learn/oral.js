@@ -1,7 +1,7 @@
 // Entraînement oral, une phrase à la fois : écouter, parler, voir la correction, continuer.
 // Rien de ce qui est dit n'est noté ni enregistré dans le suivi.
 import { h, btn, bar, icon } from '../core/ui.js';
-import { listen, listenMini, speak, stop } from './voice.js';
+import { listen, speak, stop } from './voice.js';
 import { available, installed, install, prepare, understand, SIZE } from './whisper.js';
 
 const clean = w => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]/gu, '');
@@ -20,16 +20,27 @@ export function compare(sentence, hypotheses) {
 const Reco = () => globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 let canCorrect = true, empty = 0; // sur certains téléphones, la reconnaissance existe mais ne répond pas
 
+// Le micro reste ouvert pendant l'étape : sur iPhone, le rouvrir à chaque phrase peut donner un son vide.
+let mic = null;
+async function openMic() {
+  if (mic?.getAudioTracks().every(t => t.readyState === 'live' && !t.muted)) return mic;
+  mic?.getTracks().forEach(t => t.stop());
+  mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return mic;
+}
+const closeMic = () => { mic?.getTracks().forEach(t => t.stop()); mic = null; };
+
 export function oralSeries(root, sentences, lang, nextBtn) {
   let i = 0;
   prepare();
+  const watch = setInterval(() => { if (!root.isConnected) { clearInterval(watch); if (!document.querySelector('.oral')) closeMic(); } }, 1000); // le micro reste ouvert si un autre exercice oral s'en sert déjà
   const show = () => {
     stop();
     const last = i === sentences.length - 1;
     const next = last ? nextBtn : btn('Phrase suivante', () => { i++; show(); });
     next.classList.add('soft');
     root.replaceChildren(h('p', { class: 'lead' }, 'Écoute la phrase, puis répète-la à voix haute. Il n’y a pas de note.'),
-      bar(i, sentences.length, `Phrase ${i + 1} sur ${sentences.length}`), card(sentences[i], lang, next), next);
+      bar(i, sentences.length, `Phrase ${i + 1} sur ${sentences.length}`), card(sentences[i], lang, next), next, offerBox() ?? '');
     scrollTo(0, 0);
   };
   show();
@@ -60,7 +71,7 @@ function card(text, lang, next) {
     const r = new (Reco())();
     let heard = null, failed = false, awake = false;
     r.lang = lang; r.maxAlternatives = 3; r.interimResults = true;
-    const giveUp = () => { failed = true; canCorrect = false; clearTimeout(guard); try { r.abort(); } catch { /* déjà arrêté */ } live(false); label('Parler'); out.replaceChildren(h('p', {}, 'Ce téléphone ne peut pas corriger ta voix tout seul. Appuie encore sur « Parler » : tu vas t’enregistrer, puis comparer avec le modèle.'), offer() ?? ''); };
+    const giveUp = () => { failed = true; canCorrect = false; clearTimeout(guard); try { r.abort(); } catch { /* déjà arrêté */ } live(false); label('Parler'); out.replaceChildren(h('p', {}, 'Ce téléphone ne peut pas corriger ta voix tout seul. Appuie encore sur « Parler » : tu vas t’enregistrer, puis comparer avec le modèle.')); };
     const guard = setTimeout(() => { if (!awake) giveUp(); }, 6000);
     const wake = () => { awake = true; };
     r.onaudiostart = wake;
@@ -68,7 +79,7 @@ function card(text, lang, next) {
     r.onresult = e => {
       wake();
       const all = [...e.results], first = all.map(x => x[0].transcript).join(' ').trim();
-      if (first) tell(`🔴 J’entends : « ${first} »`);
+      if (first) { tell('🔴 Je t’entends, continue !'); paint(compare(text, [first]), true); }
       heard = all.length === 1 ? [...all[0]].map(a => a.transcript) : [first];
     };
     r.onerror = e => {
@@ -82,21 +93,25 @@ function card(text, lang, next) {
       live(false);
       if (heard?.some(t => t.trim())) { empty = 0; return correct(compare(text, heard)); }
       if (++empty >= 2) return giveUp();
-      message('Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
+      out.replaceChildren(h('p', {}, 'Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.'));
     };
     active = () => { tell('Je vérifie ta phrase…'); r.stop(); };
     live(true); tell('🔴 Parle maintenant, je t’écoute.');
     try { r.start(); } catch { giveUp(); }
   }
 
+  // Les mots compris deviennent verts dans la phrase. À la fin, un mot rouge se touche pour l'écouter.
+  function paint(res, during = false) {
+    line.replaceChildren(...res.words.flatMap((w, k) => [k ? ' ' : '', w.silent || (during && !w.ok) ? h('span', {}, w.text)
+      : w.ok ? h('span', { class: 'heard' }, w.text)
+        : h('button', { type: 'button', class: 'missed', 'aria-label': `Écouter : ${w.text}`, onclick: () => speak(w.text.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''), lang) }, w.text)]));
+  }
   function correct(res) {
-    line.replaceChildren(...res.words.flatMap((w, k) => [k ? ' ' : '', h('span', { class: w.silent ? '' : w.ok ? 'heard' : 'missed' }, w.text)]));
+    paint(res);
     const all = !res.missed.length;
     out.replaceChildren(h('div', { class: `feedback ${all ? 'yes' : 'learn'}` },
       h('strong', {}, all ? '✅ Bravo ! J’ai compris tous les mots.' : `J’ai compris ${res.good} mot${res.good > 1 ? 's' : ''} sur ${res.total}.`),
-      h('p', {}, `J’ai entendu : « ${res.heard.trim()} »`),
-      all ? null : h('div', { class: 'corr' }, h('strong', {}, '🔁 Réécoute et redis ces mots :'), h('ul', { class: 'words' }, res.missed.map(w => h('li', {}, listenMini(w, lang), h('strong', { lang: code }, w))))),
-      all ? h('p', {}, 'Tu peux passer à la suite.') : h('p', {}, 'Ensuite, appuie sur « Parler encore ». Le téléphone peut aussi se tromper : après deux essais, tu peux continuer.')));
+      all ? h('p', {}, 'Tu peux passer à la suite.') : h('p', {}, '🟩 Les mots en vert sont compris. 🟥 Touche un mot rouge pour l’écouter, puis appuie sur « Parler encore ». Le téléphone peut aussi se tromper : après deux essais, tu peux continuer.')));
     invite();
     out.scrollIntoView({ block: 'nearest' });
   }
@@ -105,7 +120,7 @@ function card(text, lang, next) {
   async function record() {
     let stream, ctx;
     try { ctx = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); } catch { ctx = null; }
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    try { stream = await openMic(); }
     catch { ctx?.close(); message('Le micro n’est pas disponible. Un adulte peut l’autoriser dans les réglages du téléphone. Tu peux aussi lire la phrase à voix haute, puis continuer.'); return invite(); }
     const rec = new MediaRecorder(stream), chunks = [], t0 = Date.now();
     let spoke = false, quiet = 0;
@@ -123,14 +138,14 @@ function card(text, lang, next) {
     }, 100);
     rec.ondataavailable = e => chunks.push(e.data);
     rec.onstop = () => {
-      clearInterval(watch); stream.getTracks().forEach(t => t.stop());
+      clearInterval(watch);
       const silent = an && ctx.state === 'running' && !spoke;
       ctx?.close();
       if (!node.isConnected) return;
       live(false);
-      if (silent) return message('Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
+      // Le niveau du micro n'est qu'un indice : le son est quand même vérifié.
       const blob = new Blob(chunks, { type: rec.mimeType });
-      installed() ? check(blob) : self(blob);
+      installed() ? check(blob, silent) : self(blob, silent ? 'Je n’ai peut-être rien entendu : écoute ta voix pour vérifier.' : null);
     };
     active = end; meter.hidden = !an;
     live(true); tell('🔴 Parle maintenant, je t’enregistre.');
@@ -138,7 +153,7 @@ function card(text, lang, next) {
   }
 
   // La correction est faite par le téléphone lui-même, sans internet.
-  async function check(blob) {
+  async function check(blob, silent = false) {
     talk.disabled = true;
     out.replaceChildren(h('div', { class: 'feedback learn' }, h('strong', {}, '⏳ Je corrige ta phrase…'), h('p', {}, 'La première fois, cela peut prendre quelques secondes.')));
     let heard = null;
@@ -147,22 +162,16 @@ function card(text, lang, next) {
     if (!node.isConnected) return;
     if (heard == null) return self(blob, 'La correction n’a pas marché cette fois.');
     if (!/\p{L}/u.test(heard) || /^\s*[[(]/.test(heard)) return message('Je n’ai pas compris de mots. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
-    correct(compare(text, [heard]));
+    out.dataset.heard = heard; // pour les essais automatiques
+    const res = compare(text, [heard]);
+    // Dans le silence, le moteur invente parfois une phrase : sans voix mesurée et sans mot juste, rien n'a été dit.
+    if (silent && !res.good) return message('Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
+    correct(res);
     out.firstChild.append(hearMe(blob));
   }
   function hearMe(blob) {
     const audio = new Audio(URL.createObjectURL(blob));
     return btn('Écouter ma voix', () => { stop(); audio.currentTime = 0; audio.play().catch(() => {}); }, 'soft');
-  }
-  function offer() {
-    if (!available() || installed()) return null;
-    const box = h('div', { class: 'info' }), go = btn('Activer la correction', async () => {
-      go.remove(); const t = h('p', { 'aria-live': 'polite' }, 'Téléchargement : 0 %'); box.append(t);
-      try { await install(p => { t.textContent = p < 99 ? `Téléchargement : ${p} %` : 'Je prépare la correction…'; }); box.replaceChildren(h('p', {}, '✅ La correction est prête. Appuie sur « Parler ».')); }
-      catch { t.textContent = 'L’installation n’a pas marché. Vérifie la connexion, puis essaie encore.'; box.append(go); }
-    }, 'soft');
-    box.append(h('p', {}, `Le téléphone peut apprendre à corriger ta voix. Il doit télécharger ${SIZE} Mo, une seule fois. Utilise le Wi-Fi. Ta voix reste sur ce téléphone.`), go);
-    return box;
   }
 
   function self(blob, why = null) {
@@ -173,10 +182,22 @@ function card(text, lang, next) {
       btn('1. Écouter le modèle', () => { audio.pause(); speak(text, lang); }, 'soft'),
       btn('2. Écouter ma voix', () => { stop(); audio.currentTime = 0; playing.textContent = 'Tu entends ta voix…'; audio.play().catch(() => { playing.textContent = 'La lecture n’a pas démarré. Appuie encore une fois.'; }); }, 'soft'), playing,
       h('strong', {}, 'Est-ce que les deux se ressemblent ?'),
-      h('div', { class: 'row' }, btn('Oui', () => { audio.pause(); message('✅ Très bien ! Tu peux passer à la suite.'); invite(); next.scrollIntoView({ block: 'center' }); }), btn('Non, je recommence', () => { audio.pause(); again(); }, 'soft'))), offer() ?? '');
+      h('div', { class: 'row' }, btn('Oui', () => { audio.pause(); message('✅ Très bien ! Tu peux passer à la suite.'); invite(); next.scrollIntoView({ block: 'center' }); }), btn('Non, je recommence', () => { audio.pause(); again(); }, 'soft'))));
     out.scrollIntoView({ block: 'nearest' });
   }
 
   const node = h('section', { class: 'card oral' }, line, h('h3', {}, '1. J’écoute'), listen(text, lang, 'Écouter la phrase'), h('h3', {}, '2. Je répète'), talk, say, meter, out);
   return node;
+}
+
+/** Proposition d'installer la correction orale, tant qu'elle n'est pas installée. */
+function offerBox() {
+  if (!available() || installed()) return null;
+  const box = h('div', { class: 'info' }), go = btn('Activer la correction', async () => {
+    go.remove(); const t = h('p', { 'aria-live': 'polite' }, 'Téléchargement : 0 %'); box.append(t);
+    try { await install(p => { t.textContent = p < 99 ? `Téléchargement : ${p} %` : 'Je prépare la correction…'; }); box.replaceChildren(h('p', {}, '✅ La correction est prête. Appuie sur « Parler ».')); }
+    catch { t.textContent = 'L’installation n’a pas marché. Vérifie la connexion, puis essaie encore.'; box.append(go); }
+  }, 'soft');
+  box.append(h('p', {}, `Le téléphone peut apprendre à corriger ta voix. Il doit télécharger ${SIZE} Mo, une seule fois. Utilise le Wi-Fi. Ta voix reste sur ce téléphone.`), go);
+  return box;
 }

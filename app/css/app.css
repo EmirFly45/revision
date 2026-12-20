@@ -149,7 +149,9 @@ mark, .r-fin { background: var(--jaune); color: var(--encre); border-radius: 6px
 .legend { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; font-size: 1rem; } .legend i { display: inline-block; width: .9rem; height: .9rem; border-radius: 4px; margin-right: .4rem; }
 .model { font-size: 1.3rem; font-weight: 700; }
 .heard { background: var(--ok-fond); color: var(--ok-texte); text-decoration: underline; text-decoration-thickness: 3px; border-radius: 4px; }
+.model .heard, .model .missed { font-weight: 700; padding: 0 .15em; }
 .missed { background: var(--faux-fond); color: var(--faux-texte); text-decoration: underline wavy; border-radius: 4px; }
+button.missed { font: inherit; border: 0; cursor: pointer; min-height: 44px; }
 .btn.mic { justify-self: stretch; min-height: 72px; font-size: 1.25rem; }
 .oral.listening { outline: 4px solid var(--faux-texte); }
 .mic-state { font-weight: 700; font-size: 1.2rem; }

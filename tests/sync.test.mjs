@@ -46,6 +46,13 @@ test('les réponses faites hors ligne sur les deux téléphones s’additionnent
   const n = p => [...p.db.s.records.values()].filter(r => r.kind === 'attempt').length;
   assert.equal(n(a), 705); assert.equal(n(b), 705);
 });
+test('une découpe corrigée par le parent arrive sur le téléphone de l’élève', async () => {
+  const A = await phone(), B = await phone();
+  await A.db.put('records', { id: 'carte:l1:a desk', kind: 'card', data: { syll: 'DESK' }, updated_at: 10, deleted: false, dirty: true });
+  await A.sync(); await B.sync();
+  assert.deepEqual(B.read('carte:l1:a desk')?.data, { syll: 'DESK' });
+  assert.equal(A.read('carte:l1:a desk').dirty, false);
+});
 test('une suppression se propage', async () => {
   const a = await phone(), b = await phone(); await b.sync();
   await a.write('c', {}, 900, { deleted: true }); await a.sync(); await b.sync(); assert.equal(b.read('c').deleted, true);
