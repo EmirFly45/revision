@@ -23,9 +23,9 @@ export function dailyPlan(lessons, attempts, max = 2) {
   for (const n of toReview(attempts)) weak.set(n.lessonId, Math.max(weak.get(n.lessonId) ?? 0, 100 - n.rate));
   for (const a of attempts) last.set(a.lessonId, Math.max(last.get(a.lessonId) ?? 0, a.at));
   const rank = l => {
-    const t = last.get(l.id);
-    if (t && dayKey(t) === today) return 1000; // commencée aujourd'hui : elle reste dans le plan
-    return (weak.get(l.id) ?? 0) + (l.example ? 0 : 60) + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
+    const t = last.get(l.id), ex = l.example ? -2000 : 0; // une vraie leçon passe toujours avant une leçon d'exemple
+    if (t && dayKey(t) === today) return 1000 + ex; // commencée aujourd'hui : elle reste dans le plan
+    return (weak.get(l.id) ?? 0) + ex + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
   };
   const plan = [];
   for (const [l] of lessons.filter(l => l.mode !== 'preparation').map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))

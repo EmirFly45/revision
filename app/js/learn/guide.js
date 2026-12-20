@@ -21,7 +21,7 @@ export function guide(l) {
   const f = sigleFilter(), en = l.subject === 'en', course = en ? 'en-GB' : 'fr-FR', parts = [];
   const line = (text, lang, kind = '', say = text) => ({ text, lang, kind, say: spoken(say) });
   // Les leçons d'exemple sont expliquées en français ; un cours d'anglais importé peut mélanger les deux langues.
-  const of = t => en && !(l.example && l.items?.length && !l.text) ? langOf(t) : 'fr-FR';
+  const of = t => en && !((l.example || l.book) && l.items?.length && !l.text) ? langOf(t) : 'fr-FR';
   const read = (t, kind) => {
     const pair = pairOf(t);
     return pair && en ? [line(pair[0], course, kind), line(pair[1], 'fr-FR', kind)] : sentences(t).map(x => line(x, of(x), kind));
@@ -34,6 +34,7 @@ export function guide(l) {
   if (l.mode !== 'preparation') for (const sec of l.fiche ?? []) push(sec.title, sec.icon, [
     ...sec.lines.map(f).flatMap(t => read(t)),
     ...(sec.table ?? []).map(([a, b]) => line(`${a} ${b.replace('|', '')}`, sec.lang === 'en' ? 'en-GB' : 'fr-FR', '', `${a.split(',')[0]} ${b.replace('|', '')}`)),
+    ...(sec.pairs ?? []).flatMap(([a, b]) => [line(a, course), line(b, 'fr-FR')]),
     ...(sec.ex ?? []).map(t => line(f(t), 'fr-FR', 'ex')),
     ...(sec.en ?? []).map(t => line(t, 'en-GB', 'ex')),
   ]);

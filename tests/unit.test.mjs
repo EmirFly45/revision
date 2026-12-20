@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { EXAMPLES } from '../app/js/content/lessons.js';
+import { ENGLISH1 } from '../app/js/content/english1.js';
 import { build, fullLesson, pairOf } from '../app/js/learn/generator.js';
 import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/quality.js';
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
@@ -22,7 +23,7 @@ cahier = carnet pour écrire
 règle = outil pour tracer`;
 
 test('toutes les questions respectent les règles pédagogiques', () => {
-  for (const l of [...EXAMPLES, { id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS }].map(fullLesson)) {
+  for (const l of [...EXAMPLES, ...ENGLISH1, { id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS }].map(fullLesson)) {
     assert.ok(l.items.length >= 5, l.title);
     for (const i of l.items) assert.deepEqual(lintItem(i), [], `${l.title} / ${i.q}`);
     assert.equal(new Set(l.items.map(i => i.id)).size, l.items.length);
@@ -48,7 +49,7 @@ test('mode préparation : mêmes consignes, options de la feuille, réponses inc
 });
 test('lecture guidée : parties courtes, et uniquement des mots de la leçon', () => {
   const flat = s => s.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim();
-  for (const raw of [...EXAMPLES, { id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS }]) {
+  for (const raw of [...EXAMPLES, ...ENGLISH1, { id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS }]) {
     const l = fullLesson(raw), parts = guide(l), source = flat(JSON.stringify(l).replace(/\|/g, '').replace(/","/g, ' '));
     assert.ok(parts.length, l.title);
     for (const p of parts) {
@@ -68,6 +69,25 @@ test('lecture guidée : bonne voix pour chaque langue, sans donner les réponses
   assert.equal(langOf('Complete the sentences with am, is or are.'), 'en-GB');
   const prep = guide(fullLesson(EXAMPLES.find(l => l.mode === 'preparation'))).flatMap(p => p.lines.map(x => x.text)).join(' ');
   assert.ok(prep.includes('teacher') && prep.includes('Complete the sentences') && !prep.includes('The door is open'));
+});
+test('leçons du livre d’anglais : une seule bonne réponse, mots distincts, exercices variés', () => {
+  assert.equal(new Set(ENGLISH1.map(l => l.id)).size, ENGLISH1.length);
+  for (const l of ENGLISH1) {
+    assert.ok(l.vocab.length <= 10, l.title);
+    for (const k of ['fr', 'word']) assert.equal(new Set(l.vocab.map(v => v[k])).size, l.vocab.length, l.title);
+    assert.ok(l.vocab.every(v => v.ex && v.exFr && v.emoji), l.title);
+    const twin = Object.fromEntries(l.vocab.flatMap(v => [[v.word, v.twin], [v.fr, v.twin]]));
+    for (const i of l.items) {
+      if (i.type === 'match') for (const k of [0, 1]) assert.equal(new Set(i.pairs.map(p => p[k])).size, i.pairs.length, i.q);
+      if (i.type === 'order') assert.match(i.answer, /^\p{Lu}.*[.?]$/u);
+      if (i.notion === 'Vocabulaire de la leçon' && i.choices) assert.ok(!twin[i.answer] || i.choices.filter(c => twin[c] === twin[i.answer]).length === 1, i.choices.join());
+    }
+    const pos = [0, 0, 0]; for (const i of l.items) if (i.type === 'qcm') pos[i.choices.indexOf(i.answer)]++;
+    assert.ok(Math.max(...pos) / (pos[0] + pos[1] + pos[2]) < .7, l.title + ' ' + pos);
+    assert.ok(new Set(pickItems(l.items, [], 6).map(i => i.type)).size >= 3, l.title);
+  }
+  const essai = [{ lessonId: 'ex-en-be', at: Date.now(), correct: false, notion: 'n', mode: 'revision' }];
+  for (const a of [[], essai]) assert.equal(dailyPlan([...EXAMPLES, ...ENGLISH1], a).find(l => l.subject === 'en').id, ENGLISH1[0].id);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);

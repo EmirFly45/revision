@@ -7,7 +7,7 @@ const ROLE = { s: 'r-sujet', v: 'r-verbe', e: 'r-fin' };
 
 const TYPES = {
   morph(a) {
-    const stage = h('div', { class: 'stage' }), note = h('p', { class: 'note', 'aria-live': 'polite' }), tools = h('div', {});
+    const stage = h('div', { class: 'stage', lang: a.lang }), note = h('p', { class: 'note', 'aria-live': 'polite' }), tools = h('div', {});
     const join = f => f.parts.map(([t, r], i) => (i && r !== 'e' ? ' ' : '') + t).join('');
     const tabs = a.frames.map((f, i) => btn(f.label, () => show(i), 'tile'));
     function show(i) {
@@ -22,7 +22,7 @@ const TYPES = {
       stage.replaceChildren(...nodes);
       if (!calm()) stage.querySelectorAll('.r-fin').forEach(n => n.animate([{ transform: 'translateY(-28px)', opacity: 0 }, { transform: 'translateY(4px)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 650, easing: 'ease-out' }));
       note.textContent = f.note;
-      tools.replaceChildren(listen(join(f), 'fr-FR', 'Écouter'));
+      tools.replaceChildren(listen(join(f), a.lang === 'en' ? 'en-GB' : 'fr-FR', 'Écouter'));
     }
     show(0);
     return h('div', {}, h('div', { class: 'tiles' }, tabs), stage, note, tools);

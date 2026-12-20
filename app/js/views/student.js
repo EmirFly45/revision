@@ -1,6 +1,7 @@
 import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate } from '../core/ui.js';
 import { list, get, save, remove, uid, device } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
+import { ENGLISH1 } from '../content/english1.js';
 import { subject, SUBJECTS } from '../content/subjects.js';
 import { fullLesson, pairOf } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
@@ -14,7 +15,7 @@ import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
 
 export const showExamples = () => get('reglages')?.examples !== false;
-export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...(showExamples() ? EXAMPLES : [])];
+export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...ENGLISH1, ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
 /** Sur le téléphone du parent, on essaie les exercices : rien n'entre dans les résultats de l'élève. */
@@ -25,10 +26,11 @@ export const badge = id => { const s = subject(id); return h('span', { class: `b
 /** Accès direct aux exercices, sans passer par les étapes précédentes. */
 const exBtn = (l, cls = '') => fullLesson(l).items?.length ? btn('✏️ Faire les exercices', () => go(`lecon/${l.id}/questions`), cls) : null;
 const exampleTag = l => l.example && h('span', { class: 'badge plain' }, 'Leçon d’exemple');
+const bookTag = l => l.book && h('span', { class: 'badge plain' }, l.book);
 
 function lessonCard(l, { withPlan } = {}) {
   const steps = stepsOf(fullLesson(l)).filter(s => !s.optional), done = steps.filter(s => isDone(l, s.id)).length;
-  return h('article', { class: 'card lesson' }, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l)), h('h3', {}, l.title),
+  return h('article', { class: 'card lesson' }, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l), bookTag(l)), h('h3', {}, l.title),
     withPlan && bar(done, steps.length, `${plural(done, 'étape faite', 'étapes faites')} sur ${steps.length}`),
     btn(done === 0 ? 'Commencer' : done < steps.length ? 'Continuer' : 'Revoir la leçon', () => go('lecon/' + l.id), withPlan ? '' : 'soft'),
     l.mode === 'preparation' ? null : exBtn(l, 'soft'));
@@ -49,7 +51,7 @@ export function lessonView(root, id) {
   const raw = findLesson(id);
   if (!raw) return add(root, h('h1', {}, 'Cette leçon n’existe plus.'), btn('Retour à l’accueil', () => go('')));
   const l = fullLesson(raw), steps = stepsOf(l), must = steps.filter(s => !s.optional), done = must.filter(s => isDone(l, s.id)).length, next = steps.find(s => !isDone(l, s.id));
-  add(root, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l), l.mode === 'preparation' && h('span', { class: 'badge prepa' }, '🧭 Préparation')),
+  add(root, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l), bookTag(l), l.mode === 'preparation' && h('span', { class: 'badge prepa' }, '🧭 Préparation')),
     h('h1', {}, l.title),
     l.example && h('p', { class: 'info' }, 'Cette leçon sert à essayer l’application. Elle ne vient pas de tes cours.'),
     bar(done, must.length, done === must.length ? 'Toutes les étapes sont faites aujourd’hui. Bravo !' : `${plural(done, 'étape faite', 'étapes faites')} sur ${must.length}`),
@@ -90,7 +92,7 @@ export function stepView(root, id, step) {
 
 const STEP = {
   fiche(root, l, { nextBtn }) {
-    const f = sigleFilter(), en = l.subject === 'en', imported = !l.items?.length || !l.example;
+    const f = sigleFilter(), en = l.subject === 'en', imported = !l.items?.length || !(l.example || l.book);
     add(root, h('p', { class: 'lead' }, 'Appuie sur un titre pour ouvrir une partie.'),
       ...l.fiche.map(sec => {
         const lines = sec.lines.map(f);
@@ -99,6 +101,7 @@ const STEP = {
         return accordion(sec.title, [
           lines.map(t => h('p', { class: 'ficheline' }, listenMini(t, lang(t)), h('span', {}, t))),
           sec.table && h('table', { class: 'conj', lang: sec.lang }, h('tbody', {}, sec.table.map(([a, b]) => { const [x, y] = b.split('|'); return h('tr', {}, h('th', { scope: 'row' }, a), h('td', {}, x, h('mark', {}, y)), h('td', {}, listenMini(`${a.split(',')[0]} ${x}${y}`, sec.lang === 'en' ? 'en-GB' : 'fr-FR'))); }))),
+          sec.pairs && h('table', { class: 'pairs' }, h('tbody', {}, sec.pairs.map(([a, b]) => h('tr', {}, h('td', {}, listenMini(a, subject(l.subject).voice)), h('td', {}, h('strong', { lang: 'en' }, a), h('span', {}, b)))))),
           sec.ex && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple'), sec.ex.map(e => h('p', { class: 'ficheline' }, listenMini(f(e), 'fr-FR'), h('span', {}, f(e))))),
           sec.en && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple en anglais'), sec.en.map(e => h('p', { class: 'ficheline', lang: 'en' }, listenMini(e, 'en-GB'), h('span', {}, e)))),
         ], { emoji: sec.icon });
@@ -182,8 +185,8 @@ export function courses(root) {
   for (const s of SUBJECTS) {
     const mine = all.filter(l => l.subject === s.id);
     if (!mine.length) continue;
-    const row = l => h('li', {}, h('a', { class: 'step', href: `#/lecon/${l.id}` }, h('span', {}, l.title, l.example && h('small', {}, 'Leçon d’exemple'))),
-      h('div', { class: 'row tight' }, exBtn(l, 'soft small'), !l.example && l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && !l.example && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
+    const row = l => h('li', {}, h('a', { class: 'step', href: `#/lecon/${l.id}` }, h('span', {}, l.title, (l.example || l.book) && h('small', {}, l.book ?? 'Leçon d’exemple'))),
+      h('div', { class: 'row tight' }, exBtn(l, 'soft small'), !l.example && l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && l.docId && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
     const rev = mine.filter(l => l.mode !== 'preparation'), prep = mine.filter(l => l.mode === 'preparation');
     add(root, accordion(`${s.label} (${plural(mine.length, 'leçon', 'leçons')})`, [
       rev.length ? [h('h3', {}, 'Réviser un cours déjà vu'), h('ul', { class: 'steps' }, rev.map(row))] : null,

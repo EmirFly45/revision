@@ -93,6 +93,7 @@ main { max-width: 40rem; margin: 0 auto; padding: 1.25rem 1rem calc(7rem + env(s
 .num { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--doux); flex: none; }
 .step.done .num { background: var(--ok-fond); color: var(--ok-texte); }
 
+.pairs { border-collapse: collapse; width: 100%; } .pairs td { padding: .5rem .4rem; border-top: 1px solid var(--trait); vertical-align: middle; } .pairs td:first-child { width: 3.6rem; } .pairs strong, .pairs span { display: block; } .pairs td:last-child span { color: var(--gris); }
 .ficheline { display: flex; gap: .8rem; align-items: center; }
 .exemple { display: grid; gap: .6rem; background: var(--fr-doux); border-radius: 14px; padding: .9rem; }
 .rule { font-weight: 700; }

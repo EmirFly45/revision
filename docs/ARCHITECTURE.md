@@ -77,3 +77,7 @@ Ajouter une matière revient à ajouter une ligne dans `app/js/content/subjects.
 3. Mettre en ligne uniquement si tous les tests passent.
 
 La structure des données se complète, elle ne se remplace pas : un nouveau champ doit toujours avoir une valeur par défaut.
+
+## Leçons alignées sur le livre d'anglais
+
+`app/js/content/english1.js` contient les leçons de l'Unit 1. Seuls les thèmes, les mots à connaître et les numéros de page viennent du livre. Les phrases et les exercices sont originaux : le site est public, il ne faut jamais y recopier une page du livre. Pour ajouter une unité, créer un fichier du même format, puis l'ajouter à `lessons()` dans `student.js`, à `FILES` dans `sw.js` et aux tests.
