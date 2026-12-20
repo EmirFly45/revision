@@ -1,0 +1,39 @@
+// Mode hors ligne. VERSION est calculée par « node tools/version.mjs » : ne pas la modifier à la main.
+const VERSION = 'a365d96a54';
+const SHELL = 'revision-' + VERSION, LIBS = 'revision-bibliotheques-1';
+const FILES = [
+  './', 'config.js', 'manifest.webmanifest', 'css/app.css', 'js/app.js',
+  'js/core/db.js', 'js/core/quality.js', 'js/core/score.js', 'js/core/store.js', 'js/core/supabase.js', 'js/core/sync.js', 'js/core/ui.js',
+  'js/content/lessons.js', 'js/content/subjects.js',
+  'js/import/ocr.js', 'js/import/pdf.js', 'js/import/photo.js', 'js/import/scanner.js',
+  'js/learn/animations.js', 'js/learn/exercises.js', 'js/learn/generator.js', 'js/learn/plan.js', 'js/learn/voice.js',
+  'js/views/import.js', 'js/views/parent.js', 'js/views/settings.js', 'js/views/student.js',
+  'vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+];
+
+// Tous les fichiers d'une version sont installés ensemble : jamais de mélange ancien/nouveau.
+self.addEventListener('install', e => e.waitUntil((async () => {
+  await (await caches.open(SHELL)).addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('revision-') && k !== SHELL && k !== LIBS) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url), scope = new URL(self.registration.scope);
+  // Supabase et tout autre site passent directement par le réseau : aucune donnée personnelle n'est mise en cache ici.
+  if (e.request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  const path = url.pathname.slice(scope.pathname.length);
+  if (/^(auth|rest|storage)\/v1\//.test(path)) return;
+  e.respondWith((async () => {
+    const hit = await caches.match(e.request.mode === 'navigate' ? scope.href : e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    const res = await fetch(e.request);
+    // Les grosses bibliothèques (lecture des PDF et des photos) sont gardées après leur première utilisation.
+    if (res.ok && path.startsWith('vendor/')) { const copy = res.clone(); e.waitUntil(caches.open(LIBS).then(c => c.put(e.request, copy))); }
+    return res;
+  })());
+});

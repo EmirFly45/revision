@@ -1,0 +1,37 @@
+# Vérifications pratiques
+
+## Sur l'ordinateur
+
+Tests automatiques :
+
+```powershell
+node --test tests/*.test.mjs
+```
+
+Essai avec deux téléphones simulés :
+
+```powershell
+node tests/serveur.mjs
+```
+
+Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans **Réglages > Configurer la synchronisation**, indiquez l'adresse de la page elle-même et une clé quelconque. Le compte d'essai figure au début de `tests/serveur.mjs`. Les documents d'essai sont dans `tests/fixtures/`. Les données du serveur d'essai disparaissent quand il s'arrête.
+
+## Sur les deux vrais téléphones
+
+| N° | À faire | Résultat attendu |
+|---|---|---|
+| 1 | **Scan.** Photographier une page de cours posée sur une table foncée | Les 4 coins sont proches de la feuille. Une loupe apparaît quand on déplace un coin |
+| 2 | Photographier une page claire sur une table claire | L'application demande de placer les coins soi-même |
+| 3 | Bouger le téléphone pendant la photo | Un avis signale un texte flou et propose de reprendre la photo |
+| 4 | **PDF.** Déposer un PDF issu d'une application de notes | Le texte apparaît pour relecture. La leçon est impossible à créer sans cocher la case |
+| 5 | **Synchronisation.** Le parent, hors de la maison, ajoute un PDF et le valide | La leçon et la feuille apparaissent chez l'élève en moins de 30 secondes, application ouverte |
+| 6 | L'élève ajoute une photo sans la relire | Elle apparaît chez le parent dans « À relire avant les exercices » |
+| 7 | **Hors ligne.** Mettre le téléphone de l'élève en mode avion et faire une série, puis rétablir la connexion | La série fonctionne. Les réponses arrivent ensuite chez le parent |
+| 8 | **Préparation.** Ajouter une feuille avec « Préparer le prochain cours » | Vocabulaire et consignes d'abord, mêmes formats ensuite. Le pourcentage de réussite ne change pas |
+| 9 | **Animations et QCM.** Ouvrir « Je regarde la règle en action », puis une série | 3 choix au maximum, une explication après chaque réponse, une seule reprise des erreurs |
+| 10 | **Audio.** Écouter un mot anglais normalement, lentement, puis couper le son | Voix anglaise, vitesse différente, silence une fois le son coupé |
+| 11 | **Micro.** Essayer « Parler », puis refuser l'accès au micro | Message bienveillant, aucune note, possibilité de continuer |
+| 12 | **Comptage.** Faire une série de 6 questions avec 2 erreurs volontaires | Le parent voit 6 questions faites et 4 correctes (67 %). Les 2 reprises ne comptent pas |
+| 13 | **Score.** Faire une deuxième série d'au moins 5 questions sur la même leçon | Le score affiche l'écart entre les deux séances. Après deux semaines, il compare les semaines |
+
+Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

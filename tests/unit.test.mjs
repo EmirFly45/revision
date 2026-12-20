@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { EXAMPLES } from '../app/js/content/lessons.js';
+import { build, fullLesson, pairOf } from '../app/js/learn/generator.js';
+import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/quality.js';
+import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
+import { pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { detectCorners, rectify, enhance, legibility, homography } from '../app/js/import/scanner.js';
+import { itemsToText, buildPdf } from '../app/js/import/pdf.js';
+
+const COURS = `LE PRÉSENT
+
+Le verbe change avec le sujet de la phrase.
+Les enfants jouent dans le grand jardin. Le professeur explique la leçon aux élèves.
+verbe : mot qui change avec le temps
+
+Vocabulaire
+cartable = sac pour les affaires
+cahier = carnet pour écrire
+règle = outil pour tracer`;
+
+test('toutes les questions respectent les règles pédagogiques', () => {
+  for (const l of [...EXAMPLES, { id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS }].map(fullLesson)) {
+    assert.ok(l.items.length >= 5, l.title);
+    for (const i of l.items) assert.deepEqual(lintItem(i), [], `${l.title} / ${i.q}`);
+    assert.equal(new Set(l.items.map(i => i.id)).size, l.items.length);
+  }
+});
+test('le générateur n’utilise que le texte du cours', () => {
+  const l = build({ id: 'x', subject: 'fr', mode: 'revision', title: 't', text: COURS });
+  for (const i of l.items)
+    for (const s of [...(i.choices ?? []), ...(i.pairs?.flat() ?? []), ...(i.type === 'order' ? [i.answer] : [])]) assert.ok(COURS.includes(s), s);
+  for (const f of l.fiche) for (const s of f.lines) assert.ok(COURS.includes(s), s);
+  assert.equal(l.vocab.length, 4);
+  for (const t of ['order', 'qcm', 'match']) assert.ok(l.items.some(i => i.type === t), t);
+});
+test('mode préparation : mêmes consignes, options de la feuille, réponses inconnues jamais devinées', () => {
+  const l = build({ id: 'p', subject: 'en', mode: 'preparation', title: 't', text: 'Complete the sentences with am, is or are.\n1. She ____ happy.\n2. We [are] friends.\n\nPut the words in order.\nis / name / My / Tom\nare / you / ready => Are you ready?' });
+  assert.deepEqual(l.consignes.map(c => c.key), ['complete', 'order']);
+  const q = l.items.find(i => i.type === 'qcm');
+  assert.deepEqual([...q.choices].sort(), ['am', 'are', 'is']); assert.equal(q.answer, 'are');
+  const free = l.items.filter(i => i.type === 'free');
+  assert.equal(free.length, 2); assert.ok(free.every(f => f.answer === undefined));
+  assert.equal(l.items.find(i => i.type === 'order').answer, 'Are you ready?');
+  const s = stepsOf(l).map(x => x.id); assert.ok(s.indexOf('consignes') < s.indexOf('questions'));
+});
+test('paires de vocabulaire', () => {
+  assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);
+  assert.deepEqual(pairOf('school bag - un cartable'), ['school bag', 'un cartable']);
+  assert.equal(pairOf('Exemple : le chat dort'), null);
+  assert.equal(pairOf('un arc-en-ciel'), null);
+});
+test('un sigle n’apparaît qu’une fois par fiche', () => {
+  const out = ['Le groupe nominal (GN) contient un nom.', 'Le GN peut être sujet.', 'Un groupe nominal (GN) est utile.'].map(sigleFilter()).join(' ');
+  assert.equal(out, 'Le groupe nominal (GN) contient un nom. Le groupe nominal peut être sujet. Un groupe nominal est utile.');
+  assert.equal(lintText('Le XYZ est là. Le XYZ revient.').length, 1);
+  assert.equal(lintText('LE PRÉSENT DE LE VERBE\nLe verbe change.').length, 0);
+});
+
+const now = Date.UTC(2026, 11, 20, 12);
+const att = (days, correct, o = {}) => ({ at: now - days * DAY, correct, lessonId: 'l', lessonTitle: 'L', subject: 'fr', notion: 'n', itemId: 'i', sessionId: 's' + days, mode: 'revision', ...o });
+const serie = (days, n, ok) => Array.from({ length: n }, (_, i) => att(days, i < ok));
+test('comptage et score d’évolution', () => {
+  const a = [...serie(10, 10, 5), ...serie(2, 10, 8)];
+  assert.deepEqual(totals(counted(a)), { total: 20, correct: 13, rate: 65 });
+  const e = evolution(a, now);
+  assert.equal(e.delta, 30); assert.equal(e.status, 'up'); assert.equal(e.basis, 'week');
+  const noise = [att(1, false, { retry: true }), att(1, false, { mode: 'preparation' })];
+  assert.equal(evolution([...a, ...noise], now).delta, 30);
+  assert.equal(evolution(a.slice(0, 3), now).status, 'none');
+  const two = evolution([...serie(3, 5, 2), ...serie(1, 5, 4)], now);
+  assert.equal(two.basis, 'session'); assert.equal(two.delta, 40);
+  const autre = serie(1, 5, 5).map(x => ({ ...x, lessonId: 'anglais', subject: 'en' }));
+  assert.equal(evolution([...serie(3, 5, 2), ...autre], now).status, 'none', 'deux leçons différentes ne se comparent pas');
+  assert.deepEqual(weekly(a, 2, now).map(w => w.rate), [50, 80]);
+  assert.equal(toReview([att(2, false), att(1, false)]).length, 1);
+});
+test('plan du jour : une leçon par matière, et la série alterne les formats', () => {
+  const ls = EXAMPLES.map(fullLesson);
+  assert.deepEqual(dailyPlan(ls, []).map(l => l.subject).sort(), ['en', 'fr']);
+  const it = pickItems(ls[0].items, [{ itemId: 'o2', correct: false, at: 1 }], 6);
+  assert.equal(it.length, 6); assert.ok(it.some(i => i.id === 'o2'));
+});
+
+// ---- Scanner : photo de synthèse d'une page en perspective, éclairée de façon inégale ----
+function photo(w, h, quad, blur = 0) {
+  const map = homography(quad), data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) data.set([70, 55, 45, 255], i * 4);
+  for (let v = 0; v < 1; v += 0.4 / h) for (let u = 0; u < 1; u += 0.4 / w) {
+    const p = map(u, v), o = ((p.y | 0) * w + (p.x | 0)) * 4;
+    const ink = u > .1 && u < .9 && v > .1 && v < .9 && (v * 40 | 0) % 2 === 0 && (u * 90 | 0) % 3 === 0;
+    data[o] = data[o + 1] = data[o + 2] = ink ? 35 : 225 - 70 * u;
+  }
+  for (let k = 0; k < blur; k++) for (let y = 0; y < h; y++) {
+    let prev = data[y * w * 4];
+    for (let x = 1; x < w - 1; x++) { const o = (y * w + x) * 4, n = (prev + data[o] + data[o + 4]) / 3; prev = data[o]; data[o] = data[o + 1] = data[o + 2] = n; }
+  }
+  return { data, width: w, height: h };
+}
+const Q = [{ x: 45, y: 40 }, { x: 270, y: 60 }, { x: 285, y: 370 }, { x: 30, y: 350 }];
+test('détection des 4 coins d’une page en perspective', () => {
+  const r = detectCorners(photo(320, 420, Q));
+  assert.ok(r.found);
+  r.corners.forEach((c, i) => assert.ok(Math.hypot(c.x - Q[i].x, c.y - Q[i].y) < 8, `coin ${i}: ${JSON.stringify(c)}`));
+});
+test('sans page visible : coins par défaut, à ajuster à la main', () => {
+  assert.equal(detectCorners({ data: new Uint8ClampedArray(320 * 420 * 4).fill(120), width: 320, height: 420 }).found, false);
+});
+test('redressement, ombres effacées et avis de lisibilité', t => {
+  const big = Q.map(p => ({ x: p.x * 4, y: p.y * 4 })), flat = rectify(photo(1280, 1680, big), big), e = enhance(flat);
+  const px = (u, v) => e.data[((v * e.height | 0) * e.width + (u * e.width | 0)) * 4];
+  assert.ok(px(.04, .5) > 235 && px(.96, .5) > 235, 'fond blanc des deux côtés');
+  const ok = legibility(flat), ko = legibility(rectify(photo(1280, 1680, big, 40), big));
+  t.diagnostic(`netteté ${ok.sharp.toFixed(2)} / flou ${ko.sharp.toFixed(2)}`);
+  assert.ok(ok.ok, ok.problems.join()); assert.ok(!ko.ok);
+});
+test('texte PDF regroupé en lignes et paragraphes', () => {
+  const t = (str, x, y, width) => ({ str, width, transform: [10, 0, 0, 10, x, y] });
+  assert.equal(itemsToText([t('Le', 0, 100, 10), t('chat', 13, 100, 20), t('dort.', 0, 88, 20), t('Fin', 0, 50, 15)]), 'Le chat\ndort.\n\nFin');
+});
+test('photo lue : paragraphes retrouvés, titres rattachés à leur contenu', async () => {
+  const { linesToText } = await import('../app/js/import/ocr.js');
+  const src = [['Les adjectifs', 0], ['Un adjectif précise le nom.', 125], ['Ma voisine a un chien.', 187], ['Vocabulaire', 294], ['immense = très grand', 419], ['ancien = très vieux', 481], ['rapide = qui va vite', 543]];
+  const text = linesToText(src.map(([t, y]) => ({ text: t + '\n', y0: y, y1: y + 40 })));
+  assert.equal(text, 'Les adjectifs\n\nUn adjectif précise le nom.\nMa voisine a un chien.\n\nVocabulaire\n\nimmense = très grand\nancien = très vieux\nrapide = qui va vite');
+  const l = build({ id: 'x', subject: 'fr', mode: 'revision', title: 't', text });
+  assert.deepEqual(l.fiche.map(f => [f.title, f.lines.length]), [['Les adjectifs', 2], ['Vocabulaire', 3]]);
+});
+test('PDF créé : table de références exacte', async () => {
+  const jpeg = new Uint8Array([255, 216, 255, 217]);
+  const s = Buffer.from(await buildPdf([{ jpeg, width: 10, height: 14 }, { jpeg, width: 14, height: 10 }]).arrayBuffer()).toString('latin1');
+  const x = +/startxref\n(\d+)/.exec(s)[1];
+  assert.ok(s.slice(x).startsWith('xref'));
+  const off = [...s.slice(x).matchAll(/(\d{10}) 00000 n/g)].map(m => +m[1]);
+  assert.equal(off.length, 8);
+  off.forEach((o, i) => assert.ok(s.slice(o).startsWith(`${i + 1} 0 obj`)));
+});
+test('contraste de chaque couple texte/fond supérieur ou égal à 4,5', () => {
+  const css = readFileSync(new URL('../app/css/app.css', import.meta.url), 'utf8');
+  const v = Object.fromEntries([...css.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
+  const couples = [...css.matchAll(/couple: ([\w-]+) sur ([\w-]+)/g)];
+  assert.ok(couples.length >= 8);
+  for (const [, t, f] of couples) { const c = contrast(v[t], v[f]); assert.ok(c >= 4.5, `${t} sur ${f}: ${c.toFixed(2)}`); }
+});
+test('le cache hors ligne liste tous les fichiers de l’application', () => {
+  const root = new URL('../app/', import.meta.url), sw = readFileSync(new URL('sw.js', root), 'utf8');
+  for (const f of readdirSync(new URL('js/', root), { recursive: true }).filter(f => f.endsWith('.js')))
+    assert.ok(sw.includes(`'js/${f.replaceAll('\\', '/')}'`), `${f} absent de sw.js`);
+  for (const [, f] of sw.matchAll(/'((?:js|css|vendor|icons)\/[^']+\.\w+)'/g)) assert.ok(existsSync(new URL(f, root)), `${f} n’existe pas`);
+});
+test('le numéro de version du mode hors ligne est à jour', async () => {
+  const { currentVersion, writtenVersion } = await import('../tools/version.mjs');
+  assert.equal(writtenVersion(), currentVersion(), 'lancer « node tools/version.mjs »');
+});

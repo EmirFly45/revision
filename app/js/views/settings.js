@@ -1,0 +1,61 @@
+import { h, add, btn, accordion, toast, ask, download } from '../core/ui.js';
+import { get, save, device, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
+import { dayKey } from '../learn/plan.js';
+
+const again = () => dispatchEvent(new Event('hashchange'));
+const field = (label, props) => { const i = h('input', props); return [h('label', {}, label, i), i]; };
+
+export async function settings(root, alive) {
+  const acc = await account(), conf = cloudConfig(), parent = device.get('role') === 'parent', prefs = get('reglages') ?? {};
+  if (!alive()) return;
+  add(root, h('h1', {}, 'Réglages'));
+
+  if (acc) add(root, h('section', { class: 'card' }, h('h2', {}, 'Synchronisation'),
+    h('p', {}, `Ce téléphone est relié au compte familial ${acc.email}.`),
+    h('p', {}, status.state === 'error' || status.state === 'offline' ? status.message : status.last ? `Dernière synchronisation à ${new Date(status.last).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}.` : 'La première synchronisation est en cours.'),
+    pendingCount() ? h('p', {}, `Éléments en attente d’envoi : ${pendingCount()}.`) : null,
+    h('div', { class: 'row' }, btn('Synchroniser maintenant', async () => { await syncNow(); again(); toast(status.state === 'ok' ? 'Les deux téléphones partagent les mêmes données.' : status.message); }),
+      parent && btn('Déconnecter ce téléphone', async () => { if (await ask('Déconnecter ce téléphone ? Les cours restent visibles ici, mais ils ne seront plus partagés.', 'Déconnecter')) { await signOut(); again(); } }, 'soft'))));
+  else if (conf.url && conf.key) add(root, loginCard());
+  else add(root, h('section', { class: 'card' }, h('h2', {}, 'Synchronisation'), h('p', {}, 'Pour le moment, les données restent sur ce téléphone. Suivez le guide d’installation pour relier les deux téléphones.')));
+
+  if (!conf.fixed && (parent || !conf.url)) {
+    const [l1, url] = field('Adresse du projet Supabase', { type: 'url', value: conf.url, placeholder: 'https://xxxx.supabase.co', autocapitalize: 'off' });
+    const [l2, key] = field('Clé publique (« publishable » ou « anon »)', { type: 'text', value: conf.key, autocapitalize: 'off', spellcheck: false });
+    add(root, accordion('Configurer la synchronisation', [l1, l2, btn('Enregistrer la configuration', async () => {
+      if (!/^https?:\/\/.+/.test(url.value.trim()) || !key.value.trim()) return toast('Remplissez l’adresse et la clé publique.');
+      if (/^sb_secret_/.test(key.value.trim()) || isServiceKey(key.value.trim())) return toast('Cette clé est secrète. Utilisez la clé « publishable » ou « anon ».');
+      await setCloudConfig(url.value, key.value); again();
+    })], { emoji: '☁️' }));
+  }
+
+  if (parent) {
+    const [ln, name] = field('Prénom affiché dans l’application', { type: 'text', value: prefs.name ?? '', autocomplete: 'off' });
+    const ex = h('input', { type: 'checkbox', checked: prefs.examples !== false });
+    add(root, h('section', { class: 'card' }, h('h2', {}, 'Affichage'), ln, h('label', { class: 'pick' }, ex, h('span', {}, 'Montrer les leçons d’exemple')),
+      btn('Enregistrer', async () => { await save('reglages', 'reglages', { ...prefs, name: name.value.trim(), examples: ex.checked }); toast('Les réglages sont enregistrés.'); })));
+    const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'sr', onchange: async e => { try { const n = await importBackup(e.target.files[0]); toast(`Sauvegarde relue. Éléments ajoutés ou mis à jour : ${n}.`); } catch { toast('Ce fichier n’est pas une sauvegarde de l’application.'); } } });
+    add(root, accordion('Sauvegarde', [h('p', {}, 'Le fichier contient les leçons et les résultats. Les PDF sont conservés dans l’espace en ligne.'),
+      h('div', { class: 'row' }, btn('Télécharger une sauvegarde', async () => download(await exportBackup(), `revision-${dayKey()}.json`), 'soft'), h('label', { class: 'btn soft' }, 'Relire une sauvegarde', file))], { emoji: '💾' }));
+  }
+  add(root, accordion('Changer l’utilisateur de ce téléphone', [h('p', {}, parent ? 'Ce téléphone affiche la vue Parent.' : 'Ce téléphone affiche la vue Élève.'),
+    btn(parent ? 'Passer à la vue Élève' : 'Passer à la vue Parent', () => { device.set('role', parent ? 'eleve' : 'parent'); location.hash = '#/'; again(); }, 'soft')], { emoji: '📱' }));
+}
+
+function isServiceKey(k) { try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } }
+
+function loginCard() {
+  const [l1, email] = field('Adresse e-mail du compte familial', { type: 'email', autocomplete: 'username', required: true });
+  const [l2, pass] = field('Mot de passe', { type: 'password', autocomplete: 'current-password', required: true });
+  const msg = h('p', { 'aria-live': 'polite' }), go = h('button', { class: 'btn' }, 'Se connecter');
+  return h('form', { class: 'card', onsubmit: async e => {
+    e.preventDefault(); go.disabled = true; msg.textContent = 'Connexion en cours…';
+    try { await signIn(email.value.trim(), pass.value); toast('Ce téléphone est relié au compte familial.'); again(); }
+    catch (err) { go.disabled = false; msg.textContent = err.message === 'Connexion refusée' ? 'L’adresse ou le mot de passe ne correspond pas. Vérifiez les deux, puis réessayez.' : 'Le serveur ne répond pas. Vérifiez la connexion internet et l’adresse du projet.'; }
+  } }, h('h2', {}, 'Relier ce téléphone'), h('p', {}, 'Utilisez le même compte sur les deux téléphones.'), l1, l2, go, msg);
+}
+
+export function welcome(root, done) {
+  const pick = role => btn([h('strong', {}, role === 'parent' ? 'Le téléphone du parent' : 'Le téléphone de l’élève'), h('small', {}, role === 'parent' ? 'Suivre les progrès et ajouter des cours' : 'Réviser, s’entraîner et scanner ses cours')], () => { device.set('role', role); done(); }, 'choice');
+  add(root, h('h1', {}, 'À qui est ce téléphone ?'), h('p', { class: 'lead' }, 'Ce choix peut être changé plus tard dans les réglages.'), h('div', { class: 'choices' }, pick('eleve'), pick('parent')));
+}

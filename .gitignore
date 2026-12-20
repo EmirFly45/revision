@@ -1,0 +1,4 @@
+.claude/
+node_modules/
+*.json.bak
+revision-*.json

@@ -1,0 +1,48 @@
+import { toReview, DAY } from '../core/score.js';
+
+export const dayKey = (t = Date.now()) => {
+  const d = new Date(t), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+export const stepId = (lessonId, step, day = dayKey()) => `pas:${day}:${lessonId}:${step}`;
+
+const STEPS = {
+  consignes: ['Je découvre les consignes', '🧭'], fiche: ['Je lis la fiche repère', '📄'], vocab: ['Je découvre les mots', '🖼️'],
+  anim: ['Je regarde la règle en action', '🎬'], questions: ['Je réponds aux questions', '✏️'], oral: ['Je m’entraîne à parler', '🎤'],
+};
+/** Étapes réellement disponibles. En préparation, les mots et les consignes viennent AVANT les exercices. */
+export function stepsOf(l) {
+  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : ['fiche', 'vocab', 'anim', 'questions', 'oral'];
+  const has = { consignes: l.consignes?.length, fiche: l.fiche?.length, vocab: l.vocab?.length, anim: l.anim, questions: l.items?.length, oral: l.speak?.filter(Boolean).length };
+  return order.filter(s => has[s]).map(s => ({ id: s, label: STEPS[s][0], icon: STEPS[s][1], optional: s === 'oral' }));
+}
+
+/** Plan du jour : une leçon par matière ; d'abord les points fragiles, puis ce qui n'a pas été vu depuis longtemps. */
+export function dailyPlan(lessons, attempts, max = 2) {
+  const weak = new Map(), last = new Map(), today = dayKey();
+  for (const n of toReview(attempts)) weak.set(n.lessonId, Math.max(weak.get(n.lessonId) ?? 0, 100 - n.rate));
+  for (const a of attempts) last.set(a.lessonId, Math.max(last.get(a.lessonId) ?? 0, a.at));
+  const rank = l => {
+    const t = last.get(l.id);
+    if (t && dayKey(t) === today) return 1000; // commencée aujourd'hui : elle reste dans le plan
+    return (weak.get(l.id) ?? 0) + (l.example ? 0 : 60) + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
+  };
+  const plan = [];
+  for (const [l] of lessons.filter(l => l.mode !== 'preparation').map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
+    if (plan.length < max && !plan.some(p => p.subject === l.subject)) plan.push(l);
+  return plan;
+}
+
+/** Série courte : d'abord les questions ratées ou jamais vues, en alternant les formats. */
+export function pickItems(items, attempts, n = 6) {
+  const last = new Map();
+  for (const a of [...attempts].sort((x, y) => x.at - y.at)) if (!a.retry) last.set(a.itemId, a);
+  const rank = i => { const a = last.get(i.id); return !a ? 1 : !a.correct ? 0 : 2 + a.at / 1e14; };
+  const pool = items.map((it, i) => [it, rank(it), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, n).map(x => x[0]);
+  const out = [];
+  while (pool.length) {
+    const k = pool.findIndex(i => i.type !== out.at(-1)?.type);
+    out.push(...pool.splice(Math.max(0, k), 1));
+  }
+  return out;
+}

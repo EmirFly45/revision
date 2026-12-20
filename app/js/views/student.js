@@ -1,0 +1,182 @@
+import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate } from '../core/ui.js';
+import { list, get, save, remove, uid, device } from '../core/store.js';
+import { EXAMPLES } from '../content/lessons.js';
+import { subject, SUBJECTS } from '../content/subjects.js';
+import { fullLesson } from '../learn/generator.js';
+import { stepsOf, stepId, dailyPlan, pickItems, dayKey } from '../learn/plan.js';
+import { runSeries } from '../learn/exercises.js';
+import { animation } from '../learn/animations.js';
+import { listen, listenMini, speak, speakPractice } from '../learn/voice.js';
+import { sigleFilter } from '../core/quality.js';
+import { totals, counted, evolution, DAY } from '../core/score.js';
+import { shrinkPhoto } from '../import/photo.js';
+
+export const showExamples = () => get('reglages')?.examples !== false;
+export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...(showExamples() ? EXAMPLES : [])];
+export const findLesson = id => lessons().find(l => l.id === id) ?? null;
+const go = p => { location.hash = '#/' + p; };
+const isDone = (l, s) => !!get(stepId(l.id, s));
+
+export const badge = id => { const s = subject(id); return h('span', { class: `badge ${s.css}` }, `${s.icon} ${s.label}`); };
+const exampleTag = l => l.example && h('span', { class: 'badge plain' }, 'Leçon d’exemple');
+
+function lessonCard(l, { withPlan } = {}) {
+  const steps = stepsOf(fullLesson(l)).filter(s => !s.optional), done = steps.filter(s => isDone(l, s.id)).length;
+  return h('article', { class: 'card lesson' }, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l)), h('h3', {}, l.title),
+    withPlan && bar(done, steps.length, `${plural(done, 'étape faite', 'étapes faites')} sur ${steps.length}`),
+    btn(done === 0 ? 'Commencer' : done < steps.length ? 'Continuer' : 'Revoir la leçon', () => go('lecon/' + l.id), withPlan ? '' : 'soft'));
+}
+
+export function home(root) {
+  const all = lessons(), plan = dailyPlan(all, list('attempt')), prep = all.filter(l => l.mode === 'preparation'), name = get('reglages')?.name;
+  const pending = list('document').filter(d => !d.ready).length;
+  add(root, 
+    h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),
+    h('p', { class: 'lead' }, plan.length ? 'Voici ton plan du jour. Tu avances à ton rythme.' : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
+    ...plan.map(l => lessonCard(l, { withPlan: true })),
+    prep.length ? h('section', { class: 'prep' }, h('h2', {}, '🧭 Préparer le prochain cours'), h('p', {}, 'Ici, tu découvres une feuille avant de la faire en classe. Ce n’est pas une révision.'), prep.slice(0, 3).map(l => lessonCard(l))) : null,
+    pending ? h('p', { class: 'info' }, `${plural(pending, 'document attend', 'documents attendent')} une relecture. Tu les trouves dans « Cours ».`) : null);
+}
+
+export function lessonView(root, id) {
+  const raw = findLesson(id);
+  if (!raw) return add(root, h('h1', {}, 'Cette leçon n’existe plus.'), btn('Retour à l’accueil', () => go('')));
+  const l = fullLesson(raw), steps = stepsOf(l), must = steps.filter(s => !s.optional), done = must.filter(s => isDone(l, s.id)).length, next = steps.find(s => !isDone(l, s.id));
+  add(root, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l), l.mode === 'preparation' && h('span', { class: 'badge prepa' }, '🧭 Préparation')),
+    h('h1', {}, l.title),
+    l.example && h('p', { class: 'info' }, 'Cette leçon sert à essayer l’application. Elle ne vient pas de tes cours.'),
+    bar(done, must.length, done === must.length ? 'Toutes les étapes sont faites aujourd’hui. Bravo !' : `${plural(done, 'étape faite', 'étapes faites')} sur ${must.length}`),
+    h('ol', { class: 'steps' }, steps.map((s, i) => h('li', {}, h('a', { href: `#/lecon/${l.id}/${s.id}`, class: `step ${isDone(l, s.id) ? 'done' : ''} ${s === next ? 'next' : ''}` },
+      h('span', { class: 'num' }, isDone(l, s.id) ? icon('check') : String(i + 1)), h('span', { class: 'emoji', 'aria-hidden': 'true' }, s.icon),
+      h('span', {}, s.label, s.optional && h('small', {}, 'Cette étape est facultative.')))))),
+    raw.docId && get(raw.docId) ? btn('Voir la feuille d’origine', () => go('document/' + raw.docId), 'soft') : null);
+}
+
+export function stepView(root, id, step) {
+  const raw = findLesson(id);
+  if (!raw) return lessonView(root, id);
+  const l = fullLesson(raw), steps = stepsOf(l), k = steps.findIndex(s => s.id === step);
+  if (k < 0) return lessonView(root, id);
+  const finish = async () => {
+    await save('step', stepId(id, step), { lessonId: id, step, day: dayKey() });
+    go(steps[k + 1] ? `lecon/${id}/${steps[k + 1].id}` : `lecon/${id}`);
+  };
+  const body = h('div', {});
+  add(root, h('p', { class: 'crumb' }, `Étape ${k + 1} sur ${steps.length} : ${steps[k].label}`), body);
+  const nextBtn = btn(steps[k + 1] ? 'Continuer vers l’étape suivante' : 'Terminer la leçon', finish);
+  STEP[step](body, l, { finish, nextBtn });
+}
+
+const STEP = {
+  fiche(root, l, { nextBtn }) {
+    const f = sigleFilter(), en = l.subject === 'en', imported = !l.items?.length || !l.example;
+    add(root, h('p', { class: 'lead' }, 'Appuie sur un titre pour ouvrir une partie.'),
+      ...l.fiche.map(sec => {
+        const lines = sec.lines.map(f);
+        const lang = imported && en ? 'en-GB' : 'fr-FR';
+        return accordion(sec.title, [
+          lines.map(t => h('p', { class: 'ficheline' }, listenMini(t, lang), h('span', {}, t))),
+          sec.table && h('table', { class: 'conj', lang: sec.lang }, h('tbody', {}, sec.table.map(([a, b]) => { const [x, y] = b.split('|'); return h('tr', {}, h('th', { scope: 'row' }, a), h('td', {}, x, h('mark', {}, y)), h('td', {}, listenMini(`${a.split(',')[0]} ${x}${y}`, sec.lang === 'en' ? 'en-GB' : 'fr-FR'))); }))),
+          sec.ex && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple'), sec.ex.map(e => h('p', { class: 'ficheline' }, listenMini(f(e), 'fr-FR'), h('span', {}, f(e))))),
+          sec.en && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple en anglais'), sec.en.map(e => h('p', { class: 'ficheline', lang: 'en' }, listenMini(e, 'en-GB'), h('span', {}, e)))),
+        ], { emoji: sec.icon });
+      }), nextBtn);
+  },
+
+  vocab(root, l, { nextBtn }) {
+    let i = 0;
+    const lang = subject(l.subject).voice, code = l.subject === 'en' ? 'en' : 'fr';
+    const draw = () => {
+      const v = l.vocab[i], cid = `carte:${l.id}:${v.word}`, own = get(cid) ?? {}, syll = own.syll || v.syll;
+      const pic = own.image ? h('img', { src: own.image, alt: v.fr || v.word }) : v.emoji ? h('span', { class: 'pic', role: 'img', 'aria-label': v.fr || v.word }, v.emoji) : h('span', { class: 'nopic' }, 'Ajoute une photo pour mieux retenir ce mot.');
+      const file = h('input', { type: 'file', accept: 'image/*', class: 'sr', onchange: async e => { const f = e.target.files[0]; if (f) { try { await save('card', cid, { ...own, image: await shrinkPhoto(f, 480) }); draw(); } catch { toast('Cette image n’a pas pu être lue. Choisis une autre photo.'); } } } });
+      const inSyll = h('input', { type: 'text', value: syll ?? '', placeholder: code === 'en' ? 'PEN·cil' : 'car·ta·ble', autocapitalize: 'off', spellcheck: false, 'aria-label': 'Découpe en syllabes' });
+      root.replaceChildren(bar(i + 1, l.vocab.length, `Mot ${i + 1} sur ${l.vocab.length}`),
+        h('article', { class: 'card vocab' }, h('div', { class: 'picture' }, pic),
+          h('h2', { lang: code }, v.word), code === 'en' || v.fr ? h('p', { class: 'trad' }, v.fr) : null,
+          syll && h('div', { class: 'sylls', lang: code, 'aria-label': 'Syllabes' }, syll.split(/(·|\s+)/).filter(x => x.trim() && x !== '·').map(p => {
+            const strong = code === 'en' && p.length > 1 && p === p.toUpperCase() && syll.includes('·');
+            return h('button', { type: 'button', class: `syll ${strong ? 'stress' : ''}`, onclick: () => speak(p.toLowerCase(), lang, true) }, p.toLowerCase(), strong && h('small', {}, 'accent'));
+          })),
+          listen(v.word, lang, 'Écouter le mot'),
+          v.ex && h('div', { class: 'exemple' }, h('p', { lang: code }, v.ex), v.exFr && h('p', { class: 'trad' }, v.exFr), listen(v.ex, lang, 'Écouter la phrase')),
+          accordion('Personnaliser cette carte', [
+            h('label', { class: 'btn soft' }, 'Choisir une photo', file),
+            own.image && btn('Retirer ma photo', async () => { await save('card', cid, { ...own, image: null }); draw(); }, 'soft'),
+            h('label', {}, code === 'en' ? 'Découpe en syllabes (mets en majuscules la syllabe accentuée)' : 'Découpe en syllabes (sépare avec un point médian ou un tiret)', inSyll),
+            btn('Enregistrer la découpe', async () => { await save('card', cid, { ...own, syll: inSyll.value.trim().replace(/[-.]/g, '·') }); draw(); }, 'soft'),
+          ])),
+        h('div', { class: 'row' }, i > 0 && btn('Mot précédent', () => { i--; draw(); }, 'soft'), i + 1 < l.vocab.length ? btn('Mot suivant', () => { i++; draw(); }) : nextBtn));
+    };
+    draw();
+  },
+
+  anim(root, l, { nextBtn }) { add(root, animation(l.anim), nextBtn); },
+
+  consignes(root, l, { nextBtn }) {
+    const lang = l.subject === 'en' ? 'en-GB' : 'fr-FR';
+    add(root, h('p', { class: 'lead' }, 'Voici les consignes de ta prochaine feuille. Chaque consigne est expliquée avec un exemple.'),
+      ...l.consignes.map(c => {
+        const solved = l.items.find(i => i.sentence && i.answer && c.samples.some(x => x.replace('…', i.answer) === i.sentence));
+        return accordion(c.text, [
+          listen(c.text, lang, 'Écouter la consigne'),
+          h('p', { class: 'rule' }, `${c.icon} ${c.say}`),
+          solved ? h('div', { class: 'exemple' }, h('strong', {}, 'Exemple guidé, déjà fait pour toi'),
+            h('p', {}, '1. Je lis la phrase : ', h('b', { lang: 'en' }, c.samples.find(x => x.replace('…', solved.answer) === solved.sentence))),
+            h('p', {}, '2. Je choisis parmi ces mots : ', h('b', {}, solved.choices.join(', '))),
+            h('p', {}, '3. J’obtiens la phrase complète : ', h('b', {}, solved.sentence)), listen(solved.sentence, lang, 'Écouter la phrase'))
+            : c.samples.length ? h('div', { class: 'exemple' }, h('strong', {}, 'Voici à quoi ressemble l’exercice'), h('p', {}, c.samples[0])) : null,
+        ], { emoji: c.icon });
+      }), nextBtn);
+  },
+
+  questions(root, l, { finish }) {
+    const items = pickItems(l.items, list('attempt').filter(a => a.lessonId === l.id)), sessionId = uid();
+    if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
+    const box = h('div', {}); add(root, box);
+    runSeries(box, items, {
+      onAnswer: ({ item, correct, retry }) => save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
+      onFree: ({ item, answer }) => save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
+      onEnd: ({ good, total }) => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
+        h('p', {}, total ? `Tu as trouvé ${plural(good, 'bonne réponse', 'bonnes réponses')} du premier coup, sur ${plural(total, 'question', 'questions')}.` : 'Tes réponses sont gardées pour les vérifier ensemble.'),
+        h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), btn('Continuer', finish))),
+    });
+  },
+
+  oral(root, l, { nextBtn }) {
+    const lang = subject(l.subject).voice;
+    add(root, h('p', { class: 'lead' }, 'Écoute la phrase, puis répète-la si tu en as envie. Il n’y a pas de note.'), ...l.speak.filter(Boolean).slice(0, 4).map(t => speakPractice(t, lang)), nextBtn);
+  },
+};
+
+// ---------- Bibliothèque ----------
+export function courses(root) {
+  const docs = list('document').sort((a, b) => b.at - a.at), all = lessons(), parent = device.get('role') === 'parent';
+  add(root, h('h1', {}, 'Les cours'), btn('Ajouter une page ou un PDF', () => go('ajouter')));
+  const wait = docs.filter(d => !d.ready);
+  if (wait.length) add(root, h('h2', {}, 'À relire avant les exercices'), ...wait.map(d => h('article', { class: 'card' }, badge(d.subject), h('h3', {}, d.title),
+    h('p', {}, `Document ajouté le ${fmtDate(d.at)}. Il faut vérifier que le texte est bien lu.`), h('div', { class: 'row' }, btn('Relire le texte', () => go('relire/' + d.id)), btn('Voir le document', () => go('document/' + d.id), 'soft')))));
+  for (const s of SUBJECTS) {
+    const mine = all.filter(l => l.subject === s.id);
+    if (!mine.length) continue;
+    const row = l => h('li', {}, h('a', { class: 'step', href: `#/lecon/${l.id}` }, h('span', {}, l.title, l.example && h('small', {}, 'Leçon d’exemple'))),
+      !l.example && h('div', { class: 'row tight' }, l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
+    const rev = mine.filter(l => l.mode !== 'preparation'), prep = mine.filter(l => l.mode === 'preparation');
+    add(root, accordion(`${s.label} (${plural(mine.length, 'leçon', 'leçons')})`, [
+      rev.length ? [h('h3', {}, 'Réviser un cours déjà vu'), h('ul', { class: 'steps' }, rev.map(row))] : null,
+      prep.length ? [h('h3', {}, '🧭 Préparer le prochain cours'), h('ul', { class: 'steps' }, prep.map(row))] : null,
+    ], { emoji: s.icon }));
+  }
+}
+
+// ---------- Progrès, version sobre ----------
+export function progress(root) {
+  const all = counted(list('attempt')), t = totals(all), week = totals(all.filter(a => a.at > Date.now() - 7 * DAY)), e = evolution(all);
+  const say = { up: `Tu progresses : ton score a gagné ${e.delta} points.`, stable: 'Ton travail est régulier. Continue comme ça !', down: 'Certaines notions demandent encore un peu d’entraînement. On les revoit ensemble.', none: 'Continue quelques exercices pour voir ton évolution ici.' }[e.status];
+  add(root, h('h1', {}, 'Mes progrès'),
+    h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, { up: '🌱', stable: '🌿', down: '🤝', none: '🌰' }[e.status]), h('h2', {}, say)),
+    t.total ? h('div', { class: 'tiles-stat' }, stat('Bonnes réponses depuis le début', t.correct), stat('Questions faites depuis le début', t.total), stat('Réussite depuis le début', `${t.rate} %`), stat('Questions faites ces 7 derniers jours', week.total)) : null,
+    ...SUBJECTS.map(s => [s, totals(all.filter(a => a.subject === s.id))]).filter(([, x]) => x.total).map(([s, x]) => h('section', { class: 'card' }, badge(s.id), bar(x.correct, x.total, `${plural(x.correct, 'bonne réponse', 'bonnes réponses')} sur ${x.total}`))));
+}
+export const stat = (label, value) => h('div', { class: 'stat' }, h('span', {}, label), h('strong', {}, String(value)));
+export { remove };
