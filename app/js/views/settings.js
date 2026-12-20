@@ -1,6 +1,7 @@
 import { h, add, btn, accordion, toast, ask, download } from '../core/ui.js';
 import { get, save, device, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
 import { NUMBER, onlineNumber, updateNow } from '../core/update.js';
+import { voicesFor, chosenVoice, chooseVoice, onVoices, speak } from '../learn/voice.js';
 import { dayKey } from '../learn/plan.js';
 
 const again = () => dispatchEvent(new Event('hashchange'));
@@ -9,7 +10,7 @@ const field = (label, props) => { const i = h('input', props); return [h('label'
 export async function settings(root, alive) {
   const acc = await account(), conf = cloudConfig(), parent = device.get('role') === 'parent', prefs = get('reglages') ?? {};
   if (!alive()) return;
-  add(root, h('h1', {}, 'Réglages'), versionCard());
+  add(root, h('h1', {}, 'Réglages'), versionCard(), voiceCard());
 
   if (acc) add(root, h('section', { class: 'card' }, h('h2', {}, 'Synchronisation'),
     h('p', {}, `Ce téléphone est relié au compte familial ${acc.email}.`),
@@ -44,6 +45,20 @@ export async function settings(root, alive) {
 }
 
 function isServiceKey(k) { try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } }
+
+function voiceCard() {
+  const box = h('div', {}), vous = device.get('role') === 'parent';
+  const row = (label, lang, sample) => {
+    const all = voicesFor(lang);
+    if (!all.length) return h('p', {}, `${label} : aucune voix n’est installée sur ce téléphone.`);
+    const pick = h('select', { onchange: () => { chooseVoice(lang, pick.value); speak(sample, lang); } },
+      h('option', { value: '' }, `Choix automatique (${all[0].name})`), all.map(v => h('option', { value: v.voiceURI, selected: v.voiceURI === chosenVoice(lang) }, `${v.name} (${v.lang})`)));
+    return h('div', {}, h('label', {}, label, pick), btn('Écouter cette voix', () => speak(sample, lang), 'soft small'));
+  };
+  const draw = () => box.replaceChildren(row('Voix anglaise', 'en-GB', 'Hello! My name is Emma. I live in a small village.'), row('Voix française', 'fr-FR', 'Bonjour ! Je suis prête à lire la leçon.'));
+  draw(); onVoices(() => { if (box.isConnected) draw(); });
+  return h('section', { class: 'card' }, h('h2', {}, 'Voix'), h('p', {}, vous ? 'L’application choisit la voix la plus naturelle de ce téléphone. Vous pouvez en essayer une autre.' : 'L’application choisit la voix la plus naturelle de ce téléphone. Tu peux en essayer une autre.'), box);
+}
 
 function versionCard() {
   const state = h('p', { 'aria-live': 'polite' }, 'Recherche de la dernière version…'), box = h('div', {});

@@ -10,11 +10,25 @@ export function setMuted(m) { device.set('muted', m); if (m) stop(); }
 const settle = finished => { const f = after; after = null; current = null; f?.(finished); };
 export function stop() { synth?.cancel(); settle(false); }
 
-function voiceFor(lang) {
-  const all = synth?.getVoices() ?? [], norm = v => v.lang.replace('_', '-');
-  const same = all.filter(v => norm(v).slice(0, 2) === lang.slice(0, 2));
-  return same.find(v => norm(v) === lang && v.localService) ?? same.find(v => norm(v) === lang) ?? same[0] ?? null;
+const norm = v => v.lang.replace('_', '-'), kind = v => `${v.name} ${v.voiceURI}`;
+// Voix robotiques ou fantaisistes livrées avec l'iPhone et le Mac : jamais choisies si une autre existe.
+const ROBOT = /eloquence|speech\.synthesis\.voice\.|\b(eddy|flo|grandma|grandpa|grand-mère|grand-père|reed|rocko|sandy|shelley|albert|bahh|bells|boing|bubbles|cellos|fred|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|bad news|good news)\b/i;
+/** Plus la note est haute, plus la voix est naturelle. La bonne région (en-GB, fr-FR) compte, mais moins que la qualité. */
+export function voiceScore(v, lang) {
+  const k = kind(v);
+  return (norm(v) === lang ? 3 : 0) + (/premium/i.test(k) ? 6 : /enhanced|amélioré|natural|neural/i.test(k) ? 4 : /siri/i.test(k) ? 4 : 0) + (v.localService ? 1 : 0) - (ROBOT.test(k) ? 20 : 0);
 }
+/** Voix du téléphone pour une langue, de la plus naturelle à la moins naturelle. */
+export const voicesFor = lang => (synth?.getVoices() ?? []).filter(v => norm(v).slice(0, 2) === lang.slice(0, 2)).map((v, i) => [v, voiceScore(v, lang), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+const prefKey = lang => 'voix-' + lang.slice(0, 2);
+export const chosenVoice = lang => device.get(prefKey(lang)) ?? '';
+export const chooseVoice = (lang, uri) => device.set(prefKey(lang), uri);
+function voiceFor(lang) {
+  const all = voicesFor(lang), mine = chosenVoice(lang);
+  return all.find(v => v.voiceURI === mine) ?? all[0] ?? null;
+}
+/** Les voix arrivent parfois après l'ouverture de la page. */
+export const onVoices = f => synth?.addEventListener?.('voiceschanged', f);
 /** Sans liste de voix, on laisse le téléphone essayer. */
 export const hasVoice = lang => !!synth && (!synth.getVoices().length || !!voiceFor(lang));
 synth?.getVoices(); // certains téléphones ne chargent les voix qu'après un premier appel

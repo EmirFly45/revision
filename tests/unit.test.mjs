@@ -151,6 +151,16 @@ test('correction : le sens du mot choisi par erreur est expliqué', () => {
   for (const t of ['a nickname', 'un surnom', 'nickname']) assert.equal(meaningOf(t, v), '« a nickname » veut dire « un surnom ».');
   assert.equal(meaningOf('Where', v), null);
 });
+test('voix : la plus naturelle passe avant les voix robotiques', async () => {
+  const { voiceScore } = await import('../app/js/learn/voice.js');
+  const v = (name, lang, uri) => ({ name, lang, voiceURI: uri, localService: true });
+  const best = (l, lang) => [...l].sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang))[0].name;
+  const fr = [v('Eddy (français (France))', 'fr-FR', 'com.apple.eloquence.fr-FR.Eddy'), v('Amélie', 'fr-CA', 'com.apple.voice.compact.fr-CA.Amelie'), v('Thomas', 'fr-FR', 'com.apple.voice.compact.fr-FR.Thomas')];
+  const en = [v('Flo (anglais (R.-U.))', 'en-GB', 'com.apple.eloquence.en-GB.Flo'), v('Albert', 'en-US', 'com.apple.speech.synthesis.voice.Albert'), v('Daniel', 'en-GB', 'com.apple.voice.compact.en-GB.Daniel'), v('Samantha', 'en-US', 'com.apple.voice.compact.en-US.Samantha')];
+  assert.equal(best(fr, 'fr-FR'), 'Thomas'); assert.equal(best(en, 'en-GB'), 'Daniel');
+  assert.equal(best([en[0], en[1], en[3]], 'en-GB'), 'Samantha');
+  assert.equal(best([...en, v('Serena (premium)', 'en-GB', 'com.apple.voice.premium.en-GB.Serena')], 'en-GB'), 'Serena (premium)');
+});
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);
   assert.deepEqual(pairOf('school bag - un cartable'), ['school bag', 'un cartable']);

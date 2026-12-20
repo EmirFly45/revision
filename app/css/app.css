@@ -153,7 +153,7 @@ mark, .r-fin { background: var(--jaune); color: var(--encre); border-radius: 6px
 audio { width: 100%; }
 
 label { display: grid; gap: .4rem; font-weight: 700; }
-input[type=text], input[type=url], input[type=email], input[type=password], textarea { width: 100%; min-height: 52px; padding: .6rem .8rem; border: 2px solid var(--gris); border-radius: 12px; background: var(--carte); font-weight: 400; font-size: 1.125rem; }
+select, input[type=text], input[type=url], input[type=email], input[type=password], textarea { width: 100%; min-height: 52px; padding: .6rem .8rem; border: 2px solid var(--gris); border-radius: 12px; background: var(--carte); font-weight: 400; font-size: 1.125rem; }
 textarea { line-height: 1.6; resize: vertical; }
 input::placeholder { color: var(--gris); }
 fieldset { border: 0; margin: 0; padding: 0; } legend { font-weight: 700; padding: 0 0 .5rem; }

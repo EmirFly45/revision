@@ -44,5 +44,6 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 22 | **Le livre comme source en anglais.** Importer un cours d'anglais, puis revenir à l'accueil | Le plan du jour et les mots viennent toujours du livre. Le cours importé est rangé dans « Autres cours importés » |
 | 23 | **Version.** Ouvrir les réglages de chaque téléphone | Le même numéro s'affiche partout, avec « C'est la dernière version » |
 | 24 | **Correction.** Choisir exprès une mauvaise réponse | La réponse choisie devient rouge, la bonne devient verte. Sous la question : ta réponse, la bonne réponse, puis l'explication |
+| 25 | **Voix.** Dans les réglages, changer la voix anglaise | Un exemple est lu avec la nouvelle voix, puis les leçons l'utilisent |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.
