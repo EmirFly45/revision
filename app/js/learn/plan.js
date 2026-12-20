@@ -18,6 +18,9 @@ export function stepsOf(l) {
 }
 
 /** Plan du jour : une leçon par matière ; d'abord les points fragiles, puis ce qui n'a pas été vu depuis longtemps. */
+/** En anglais, la source des révisions est le livre : un cours importé reste consultable, mais n'est jamais proposé tout seul. */
+export const fromBook = l => l.subject !== 'en' || l.mode === 'preparation' || !!(l.book || l.example);
+
 export function dailyPlan(lessons, attempts, max = 2) {
   const weak = new Map(), last = new Map(), today = dayKey();
   for (const n of toReview(attempts)) weak.set(n.lessonId, Math.max(weak.get(n.lessonId) ?? 0, 100 - n.rate));
@@ -28,7 +31,7 @@ export function dailyPlan(lessons, attempts, max = 2) {
     return (weak.get(l.id) ?? 0) + ex + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
   };
   const plan = [];
-  for (const [l] of lessons.filter(l => l.mode !== 'preparation').map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
+  for (const [l] of lessons.filter(l => l.mode !== 'preparation' && fromBook(l)).map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
     if (plan.length < max && !plan.some(p => p.subject === l.subject)) plan.push(l);
   return plan;
 }

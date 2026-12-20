@@ -33,7 +33,7 @@ export function dashboard(root) {
 
   add(root, parentWords());
 
-  const weak = toReview(attempts);
+  const weak = toReview(attempts.filter(a => a.subject !== 'en' || !a.lessonId.startsWith('lecon-'))); // en anglais, seulement le livre
   add(root, h('h2', {}, 'Points à revoir'), weak.length ? h('ul', { class: 'list' }, weak.slice(0, 8).map(n => h('li', {}, badge(n.subject), h('strong', {}, n.notion), h('span', {}, `${plural(n.correct, 'réponse correcte', 'réponses correctes')} sur les ${n.total} dernières. Leçon : ${n.lessonTitle}.`))))
     : h('p', { class: 'info' }, 'Aucune notion n’est sous 70 % de réussite pour le moment.'));
 

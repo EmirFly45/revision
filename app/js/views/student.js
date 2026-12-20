@@ -6,7 +6,7 @@ import { subject, SUBJECTS } from '../content/subjects.js';
 import { fullLesson, pairOf } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
 import { reader } from '../learn/reader.js';
-import { stepsOf, stepId, dailyPlan, pickItems, dayKey } from '../learn/plan.js';
+import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
 import { runSeries } from '../learn/exercises.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak, speakPractice } from '../learn/voice.js';
@@ -193,9 +193,10 @@ export function courses(root) {
     if (!mine.length) continue;
     const row = l => h('li', {}, h('a', { class: 'step', href: `#/lecon/${l.id}` }, h('span', {}, l.title, (l.example || l.book) && h('small', {}, l.book ?? 'Leçon d’exemple'))),
       h('div', { class: 'row tight' }, exBtn(l, 'soft small'), !l.example && l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && l.docId && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
-    const rev = mine.filter(l => l.mode !== 'preparation'), prep = mine.filter(l => l.mode === 'preparation');
+    const rev = mine.filter(l => l.mode !== 'preparation' && fromBook(l)), extra = mine.filter(l => !fromBook(l)), prep = mine.filter(l => l.mode === 'preparation');
     add(root, accordion(`${s.label} (${plural(mine.length, 'leçon', 'leçons')})`, [
       rev.length ? [h('h3', {}, 'Réviser un cours déjà vu'), h('ul', { class: 'steps' }, rev.map(row))] : null,
+      extra.length ? [h('h3', {}, 'Autres cours importés'), h('p', { class: 'hint' }, 'L’application ne les propose pas dans le plan du jour. Elle utilise les leçons du livre.'), h('ul', { class: 'steps' }, extra.map(row))] : null,
       prep.length ? [h('h3', {}, '🧭 Préparer le prochain cours'), h('ul', { class: 'steps' }, prep.map(row))] : null,
     ], { emoji: s.icon }));
   }
