@@ -159,6 +159,7 @@ test('voix : la plus naturelle passe avant les voix robotiques', async () => {
   const en = [v('Flo (anglais (R.-U.))', 'en-GB', 'com.apple.eloquence.en-GB.Flo'), v('Albert', 'en-US', 'com.apple.speech.synthesis.voice.Albert'), v('Daniel', 'en-GB', 'com.apple.voice.compact.en-GB.Daniel'), v('Samantha', 'en-US', 'com.apple.voice.compact.en-US.Samantha')];
   assert.equal(best(fr, 'fr-FR'), 'Thomas'); assert.equal(best(en, 'en-GB'), 'Daniel');
   assert.equal(best([en[0], en[1], en[3]], 'en-GB'), 'Samantha');
+  assert.equal(best([...en, v('Ava (premium)', 'en-US', 'com.apple.voice.premium.en-US.Ava')], 'en-GB'), 'Daniel', 'accent britannique d’abord');
   assert.equal(best([...en, v('Serena (premium)', 'en-GB', 'com.apple.voice.premium.en-GB.Serena')], 'en-GB'), 'Serena (premium)');
 });
 test('paires de vocabulaire', () => {

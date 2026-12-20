@@ -48,11 +48,13 @@ function isServiceKey(k) { try { return JSON.parse(atob(k.split('.')[1].replace(
 
 function voiceCard() {
   const box = h('div', {}), vous = device.get('role') === 'parent';
+  const ACCENT = { 'en-GB': 'accent britannique', 'en-US': 'accent américain', 'en-AU': 'accent australien', 'en-IE': 'accent irlandais', 'en-IN': 'accent indien', 'en-ZA': 'accent sud-africain', 'fr-FR': 'France', 'fr-CA': 'Canada', 'fr-BE': 'Belgique' };
+  const name = v => `${v.name}, ${ACCENT[v.lang.replace('_', '-')] ?? v.lang}`;
   const row = (label, lang, sample) => {
     const all = voicesFor(lang);
     if (!all.length) return h('p', {}, `${label} : aucune voix n’est installée sur ce téléphone.`);
     const pick = h('select', { onchange: () => { chooseVoice(lang, pick.value); speak(sample, lang); } },
-      h('option', { value: '' }, `Choix automatique (${all[0].name})`), all.map(v => h('option', { value: v.voiceURI, selected: v.voiceURI === chosenVoice(lang) }, `${v.name} (${v.lang})`)));
+      h('option', { value: '' }, `Choix automatique : ${name(all[0])}`), all.map(v => h('option', { value: v.voiceURI, selected: v.voiceURI === chosenVoice(lang) }, name(v))));
     return h('div', {}, h('label', {}, label, pick), btn('Écouter cette voix', () => speak(sample, lang), 'soft small'));
   };
   const draw = () => box.replaceChildren(row('Voix anglaise', 'en-GB', 'Hello! My name is Emma. I live in a small village.'), row('Voix française', 'fr-FR', 'Bonjour ! Je suis prête à lire la leçon.'));
