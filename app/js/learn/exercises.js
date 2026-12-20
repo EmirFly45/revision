@@ -2,7 +2,7 @@
 import { h, btn, bar } from '../core/ui.js';
 import { listen, speak, stop } from './voice.js';
 import { shuffle } from './generator.js';
-import { inEnglish, frenchHelp } from './english.js';
+import { inEnglish, frenchHelp, meaningOf } from './english.js';
 
 const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
 /** Le texte entre guillemets est dans la langue du cours : il a son propre bouton d'écoute. */
@@ -12,9 +12,12 @@ const FORMATS = {
   qcm(it, done) {
     const buttons = it.choices.map(c => btn(c, () => {
       const ok = c === it.answer;
-      buttons.forEach((b, i) => { b.disabled = true; if (it.choices[i] === it.answer) mark(b, 'good', 'Bonne réponse'); });
-      if (!ok) mark(buttons[it.choices.indexOf(c)], 'mine', 'Ta réponse');
-      done(ok);
+      buttons.forEach((b, i) => {
+        b.disabled = true;
+        if (it.choices[i] === it.answer) mark(b, 'good', '✅ Bonne réponse');
+        else if (!ok) mark(b, it.choices[i] === c ? 'mine' : 'other', it.choices[i] === c ? '❌ Ta réponse' : '❌ Mauvaise réponse');
+      });
+      done(ok, { mine: [c], good: [it.answer] });
     }, 'choice'));
     return h('div', { class: 'choices' }, buttons);
   },
@@ -27,7 +30,8 @@ const FORMATS = {
     const check = btn('Vérifier ma phrase', () => {
       const ok = built.map(t => t.w).join(' ') === words.join(' ');
       root.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      done(ok);
+      line.classList.add(ok ? 'right' : 'bad');
+      done(ok, { mine: [built.map(t => t.w).join(' ')], good: [it.answer] });
     });
     const draw = () => {
       line.replaceChildren(...(built.length ? built.map(t => btn(t.w, () => { built.splice(built.indexOf(t), 1); draw(); }, 'tile')) : [h('span', { class: 'hint' }, 'Appuie sur les mots dans le bon ordre.')]));
@@ -45,7 +49,7 @@ const FORMATS = {
     if (bank.every((p, i) => p.t === it.parts[i])) bank = [...bank.slice(1), bank[0]];
     const built = [], line = h('div', { class: 'line', 'aria-label': 'Ton mot', lang: 'en' }), pool = h('div', { class: 'tiles', lang: 'en' });
     const join = l => l.map(p => p.t).join(it.glue);
-    const check = btn('Vérifier mon mot', () => { root.querySelectorAll('button').forEach(b => { b.disabled = true; }); done(join(built) === it.parts.join(it.glue)); });
+    const check = btn('Vérifier mon mot', () => { root.querySelectorAll('button').forEach(b => { b.disabled = true; }); const ok = join(built) === it.parts.join(it.glue); line.classList.add(ok ? 'right' : 'bad'); done(ok, { mine: [it.prefix + join(built)], good: [it.answer] }); });
     const draw = () => {
       line.replaceChildren(...[it.prefix && h('strong', {}, it.prefix.trim()), ...built.map(p => btn(p.t, () => { built.splice(built.indexOf(p), 1); draw(); }, 'tile')), !built.length && h('span', { class: 'hint', lang: 'fr' }, 'Appuie sur les morceaux dans le bon ordre.')].filter(Boolean));
       pool.replaceChildren(...bank.filter(p => !built.includes(p)).map(p => btn(p.t, () => { built.push(p); draw(); }, 'tile')));
@@ -59,16 +63,19 @@ const FORMATS = {
   match(it, done) {
     const right = shuffle(it.pairs.map((p, i) => ({ t: p[1], i })), it.id + 'd');
     let sel = null, left = it.pairs.length, errors = 0;
+    const log = { mine: [], good: [] };
     const note = h('p', { class: 'hint', 'aria-live': 'polite' }, 'Appuie sur un élément à gauche, puis sur celui qui va avec à droite.');
-    const L = it.pairs.map((p, i) => btn(p[0], () => { L.forEach(b => b.classList.remove('sel')); sel = i; L[i].classList.add('sel'); if (it.lang) speak(p[0], voice(it)); }, 'tile'));
+    const calm = () => [...L, ...R].forEach(b => b.classList.remove('bad'));
+    const L = it.pairs.map((p, i) => btn(p[0], () => { calm(); L.forEach(b => b.classList.remove('sel')); sel = i; L[i].classList.add('sel'); if (it.lang) speak(p[0], voice(it)); }, 'tile'));
     const R = right.map((r, k) => btn(r.t, () => {
+      calm();
       if (sel == null) { note.textContent = 'Choisis d’abord un élément à gauche.'; return; }
       if (it.pairs[sel][1] === r.t) {
         const n = it.pairs.length - left + 1;
         for (const b of [L[sel], R[k]]) { b.classList.remove('sel'); b.disabled = true; mark(b, 'good', `Paire ${n}`); }
         note.textContent = 'Oui, ces deux éléments vont ensemble.'; sel = null;
-        if (!--left) done(errors === 0);
-      } else { errors++; note.textContent = 'Ces deux éléments ne vont pas ensemble. Essaie une autre association.'; }
+        if (!--left) done(errors === 0, log);
+      } else { errors++; const [a, b] = it.pairs[sel]; L[sel].classList.add('bad'); R[k].classList.add('bad'); note1(log.mine, `« ${a} » avec « ${r.t} »`); note1(log.good, `« ${a} » avec « ${b} »`); note.textContent = '❌ Ces deux éléments ne vont pas ensemble. Essaie une autre association.'; }
     }, 'tile'));
     return h('div', {}, note, h('div', { class: 'match' }, h('div', {}, L), h('div', {}, R)));
   },
@@ -76,15 +83,17 @@ const FORMATS = {
   sort(it, done) {
     const cards = shuffle(it.cards.map((c, i) => ({ t: c[0], bin: c[1], i })), it.id);
     let k = 0, errors = 0;
+    const log = { mine: [], good: [] };
     const cur = h('div', { class: 'sortcard' }, cards[0].t), note = h('p', { class: 'hint', 'aria-live': 'polite' }, 'Lis les mots, puis choisis un panier.');
     const bins = it.bins.map((b, j) => {
       const content = h('div', { class: 'bin-in' });
       const node = h('button', { type: 'button', class: 'bin', onclick: () => {
         const c = cards[k];
-        if (c.bin !== j) { errors++; note.textContent = 'Regarde bien le premier mot du groupe, puis essaie l’autre panier.'; return; }
+        bins.forEach(x => x.classList.remove('bad'));
+        if (c.bin !== j) { errors++; node.classList.add('bad'); note1(log.mine, `« ${c.t} » dans « ${b} »`); note1(log.good, `« ${c.t} » dans « ${it.bins[c.bin]} »`); note.textContent = '❌ Ce n’est pas le bon panier. Essaie l’autre panier.'; return; }
         content.append(h('span', {}, c.t)); note.textContent = 'Oui, c’est le bon panier.';
         if (++k < cards.length) { cur.textContent = cards[k].t; cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop'); }
-        else { cur.textContent = 'Tous les mots sont rangés.'; bins.forEach(x => { x.disabled = true; }); done(errors === 0); }
+        else { cur.textContent = 'Tous les mots sont rangés.'; bins.forEach(x => { x.disabled = true; }); done(errors === 0, log); }
       } }, h('strong', {}, b), content);
       return node;
     });
@@ -101,6 +110,15 @@ const FORMATS = {
     return root;
   },
 };
+
+const note1 = (l, t) => { if (!l.includes(t)) l.push(t); };
+
+/** Correction d'une erreur, toujours dans le même ordre : ta réponse, la bonne réponse, l'explication. */
+function correction(item, { mine, good }, vocab) {
+  const part = (title, texts, cls = '') => h('div', { class: `corr ${cls}` }, h('strong', {}, title), texts.map(t => h('p', {}, t)));
+  const chosen = item.type === 'qcm' && meaningOf(mine[0], vocab);
+  return [part(mine.length > 1 ? '❌ Tes erreurs' : '❌ Ta réponse', mine, 'faux'), part(good.length > 1 ? '✅ Les bonnes réponses' : '✅ La bonne réponse', good), part('💡 Explication', [item.why, chosen].filter(Boolean))];
+}
 
 function mark(b, cls, text) { b.classList.add(cls); b.append(h('small', {}, text)); }
 
@@ -126,7 +144,7 @@ const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’
  * Lance une série. onAnswer({ item, correct, retry }) est appelé à chaque réponse corrigée.
  * Une question manquée revient une seule fois à la fin, pour s'entraîner : elle n'est pas recomptée.
  */
-export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false }) {
+export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [] }) {
   const queue = items.map(item => ({ item, retry: false }));
   let i = 0, good = 0, first = 0;
 
@@ -149,10 +167,9 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       }
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
       feedback.replaceChildren(h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
-        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Regarde l’explication.'),
-        h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
+        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'),
+        ok === false ? correction(item, answer, vocab) : h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
         item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
-        ok === false && built && h('p', { class: 'model', lang: item.lang }, item.answer),
         built || item.sentence ? listen(item.answer && built ? item.answer : item.sentence, lang, item.id.startsWith('mot:') ? 'Écouter le mot' : 'Écouter la phrase') : null, next));
       feedback.scrollIntoView({ block: 'nearest' });
       next.focus({ preventScroll: true });

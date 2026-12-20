@@ -70,6 +70,13 @@ export function inEnglish(item) {
   return null;
 }
 
+const noArticle = t => t.toLowerCase().replace(/^(?:an?|the|to)\s+/, '');
+/** Sens d'un mot proposé par erreur, s'il fait partie des mots de la leçon. */
+export function meaningOf(text, vocab) {
+  const v = vocab.find(v => v.fr && (v.word === text || v.fr === text)) ?? vocab.find(v => v.fr && noArticle(v.word) === noArticle(text));
+  return v ? `« ${v.word} » veut dire « ${v.fr} ».` : null;
+}
+
 /** Aide en français : la question, et le nom des paniers s'ils ont été traduits. */
 export const frenchHelp = item => {
   const bins = (item.bins ?? []).filter(b => BINS[b]);

@@ -4,13 +4,13 @@
 /* Les couples ci-dessous sont vérifiés automatiquement (contraste d'au moins 4,5) dans tests/unit.test.mjs.
    couple: encre sur fond      couple: encre sur carte     couple: gris sur fond       couple: gris sur carte
    couple: blanc sur primaire  couple: primaire sur doux   couple: encre sur fr-doux   couple: encre sur en-doux
-   couple: ok-texte sur ok-fond   couple: aide-texte sur aide-fond   couple: encre sur jaune   couple: encre sur doux */
+   couple: ok-texte sur ok-fond   couple: aide-texte sur aide-fond   couple: faux-texte sur faux-fond   couple: encre sur jaune   couple: encre sur doux */
 :root {
   color-scheme: light;
   --encre: #14263a; --gris: #46576a; --fond: #eef3f7; --carte: #ffffff; --blanc: #ffffff; --trait: #c3d0dc;
   --primaire: #12507b; --doux: #dde8f1; --jaune: #ffd04d;
   --fr: #1d5fbf; --fr-doux: #dfeafb; --en: #c25e00; --en-doux: #fde9d2; --autre: #5b4b9a;
-  --ok-fond: #d9f2e2; --ok-texte: #0d4527; --aide-fond: #fff0c2; --aide-texte: #453200;
+  --ok-fond: #d9f2e2; --ok-texte: #0d4527; --aide-fond: #fff0c2; --aide-texte: #453200; --faux-fond: #fbdcd9; --faux-texte: #86130b;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -66,7 +66,11 @@ main { max-width: 40rem; margin: 0 auto; padding: 1.25rem 1rem calc(7rem + env(s
 .btn.tile { background: var(--carte); color: var(--encre); border-color: var(--gris); font-weight: 400; }
 .btn.sel { background: var(--primaire); color: var(--blanc); border-color: var(--primaire); }
 .btn.good { background: var(--ok-fond); color: var(--ok-texte); border-color: var(--ok-texte); }
-.btn.mine { background: var(--aide-fond); color: var(--aide-texte); border-color: var(--aide-texte); }
+.btn.other { background: var(--carte); color: var(--gris); border-style: dashed; }
+.corr { display: grid; gap: .2rem; }
+.btn.mine, .btn.bad, .bin.bad, .line.bad { background: var(--faux-fond); color: var(--faux-texte); border-color: var(--faux-texte); border-style: solid; }
+.line.right { background: var(--ok-fond); border-color: var(--ok-texte); border-style: solid; }
+.corr.faux { justify-self: stretch; padding: .6rem .8rem; border-radius: 10px; background: var(--faux-fond); color: var(--faux-texte); }
 .chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 46px; padding: .3rem .9rem; border: 0; border-radius: 99px; background: var(--doux); color: var(--primaire); font-weight: 700; font-size: 1rem; cursor: pointer; }
 .chip.mini { padding: 0; min-width: 46px; justify-content: center; flex: none; }
 .chip.sel { background: var(--primaire); color: var(--blanc); }

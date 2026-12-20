@@ -9,7 +9,7 @@ import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/cor
 import { guide, langOf } from '../app/js/learn/guide.js';
 import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
 import { isNoise } from '../app/js/learn/generator.js';
-import { inEnglish, frenchHelp } from '../app/js/learn/english.js';
+import { inEnglish, frenchHelp, meaningOf } from '../app/js/learn/english.js';
 import { wordsOf, levels, todayWords, moreWords, wordSeries, spellParts, summary } from '../app/js/learn/words.js';
 import { detectCorners, rectify, enhance, legibility, homography } from '../app/js/import/scanner.js';
 import { itemsToText, buildPdf } from '../app/js/import/pdf.js';
@@ -145,6 +145,11 @@ test('anglais : un cours importé n’est jamais proposé à la place du livre',
   const bad = [1, 2, 3].map(() => ({ lessonId: cap.id, at: Date.now(), correct: false, notion: 'n', mode: 'revision', subject: 'en' }));
   assert.equal(dailyPlan([cap, ...ENGLISH1], bad).find(l => l.subject === 'en').id, ENGLISH1[0].id);
   assert.ok(!fromBook(cap) && fromBook({ ...cap, mode: 'preparation' }) && fromBook({ ...cap, subject: 'fr' }));
+});
+test('correction : le sens du mot choisi par erreur est expliqué', () => {
+  const v = ENGLISH1.find(l => l.id === 'en1-u1-presenter').vocab;
+  for (const t of ['a nickname', 'un surnom', 'nickname']) assert.equal(meaningOf(t, v), '« a nickname » veut dire « un surnom ».');
+  assert.equal(meaningOf('Where', v), null);
 });
 test('paires de vocabulaire', () => {
   assert.deepEqual(pairOf('pencil = un crayon'), ['pencil', 'un crayon']);
