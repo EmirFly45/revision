@@ -44,7 +44,7 @@ L'adresse est publique, mais elle affiche seulement une application vide : vos c
 1. Ouvrez l'adresse dans **Safari** (iPhone) ou **Chrome** (Android).
 2. iPhone : **Partager > Sur l'écran d'accueil**. Android : menu **⋮ > Ajouter à l'écran d'accueil** ou **Installer l'application**.
 3. Ouvrez l'application **depuis la nouvelle icône**, puis choisissez « Le téléphone du parent » ou « Le téléphone de l'élève ».
-4. Ouvrez les réglages et connectez-vous avec le compte familial. Le nuage en haut doit indiquer **À jour**.
+4. Ouvrez les réglages et connectez-vous avec le compte familial. Le nuage en haut doit indiquer **Synchronisé**.
 
 Sur iPhone, connectez-vous bien après l'ouverture par l'icône : Safari et l'icône peuvent garder des données séparées.
 

@@ -5,6 +5,7 @@ import { home, lessonView, stepView, courses, progress } from './views/student.j
 import { wordsView } from './views/words.js';
 import { addView, checkView, docView } from './views/import.js';
 import { dashboard } from './views/parent.js';
+import { startUpdates, applyUpdate } from './core/update.js';
 import { settings, welcome } from './views/settings.js';
 
 const NAV = {
@@ -17,7 +18,7 @@ let turn = 0, route = '';
 
 function header() {
   const sub = route.includes('/') || route === 'mots';
-  const st = { local: 'Non relié', syncing: 'Synchro…', ok: 'À jour', offline: 'Hors ligne', error: 'À réessayer', auth: 'À reconnecter' }[status.state];
+  const st = { local: 'Non relié', syncing: 'Synchro…', ok: 'Synchronisé', offline: 'Hors ligne', error: 'À réessayer', auth: 'À reconnecter' }[status.state];
   top.replaceChildren();
   add(top,
     sub ? h('button', { type: 'button', class: 'icon', 'aria-label': 'Revenir en arrière', onclick: back }, icon('back')) : h('a', { class: 'brand', href: '#/' }, 'Révision'),
@@ -46,7 +47,7 @@ function render(keepScroll) {
   scrollTo(0, keepScroll ? y : 0);
 }
 
-addEventListener('hashchange', () => render());
+addEventListener('hashchange', () => { render(); applyUpdate(); });
 onChange(what => {
   if (what === 'status') { if (device.get('role')) header(); }
   else if (LIVE.has(route) && !main.querySelector('details[open]')) render(true);
@@ -55,8 +56,4 @@ onChange(what => {
 try { await init(); render(); }
 catch (e) { console.error(e); main.replaceChildren(h('h1', {}, 'Le stockage de ce navigateur est bloqué.'), h('p', {}, 'Ouvrez l’application en dehors de la navigation privée, puis réessayez.')); }
 
-if ('serviceWorker' in navigator) {
-  const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('hors ligne indisponible', e));
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('Une nouvelle version est prête. Elle s’affichera à la prochaine ouverture.'); });
-}
+startUpdates(() => LIVE.has(route));

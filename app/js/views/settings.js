@@ -1,5 +1,6 @@
 import { h, add, btn, accordion, toast, ask, download } from '../core/ui.js';
 import { get, save, device, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
+import { NUMBER, onlineNumber, updateNow } from '../core/update.js';
 import { dayKey } from '../learn/plan.js';
 
 const again = () => dispatchEvent(new Event('hashchange'));
@@ -8,7 +9,7 @@ const field = (label, props) => { const i = h('input', props); return [h('label'
 export async function settings(root, alive) {
   const acc = await account(), conf = cloudConfig(), parent = device.get('role') === 'parent', prefs = get('reglages') ?? {};
   if (!alive()) return;
-  add(root, h('h1', {}, 'Réglages'));
+  add(root, h('h1', {}, 'Réglages'), versionCard());
 
   if (acc) add(root, h('section', { class: 'card' }, h('h2', {}, 'Synchronisation'),
     h('p', {}, `Ce téléphone est relié au compte familial ${acc.email}.`),
@@ -43,6 +44,15 @@ export async function settings(root, alive) {
 }
 
 function isServiceKey(k) { try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch { return false; } }
+
+function versionCard() {
+  const state = h('p', { 'aria-live': 'polite' }, 'Recherche de la dernière version…'), box = h('div', {});
+  onlineNumber().then(n => {
+    state.textContent = n == null ? 'Sans connexion, la dernière version n’a pas pu être vérifiée.' : n > NUMBER ? `La version ${n} est disponible.` : 'C’est la dernière version.';
+    if (n > NUMBER) { const go = btn('Mettre à jour maintenant', async () => { go.disabled = true; state.textContent = 'Mise à jour en cours…'; if (await updateNow() === false) { go.disabled = false; state.textContent = 'La mise à jour n’a pas abouti. Vérifiez la connexion, puis réessayez.'; } }); box.append(go); }
+  });
+  return h('section', { class: 'card' }, h('h2', {}, `Version ${NUMBER} de l’application`), state, box);
+}
 
 function loginCard() {
   const [l1, email] = field('Adresse e-mail du compte familial', { type: 'email', autocomplete: 'username', required: true });

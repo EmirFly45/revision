@@ -260,6 +260,7 @@ test('le cache hors ligne liste tous les fichiers de l’application', () => {
   for (const [, f] of sw.matchAll(/'((?:js|css|vendor|icons)\/[^']+\.\w+)'/g)) assert.ok(existsSync(new URL(f, root)), `${f} n’existe pas`);
 });
 test('le numéro de version du mode hors ligne est à jour', async () => {
-  const { currentVersion, writtenVersion } = await import('../tools/version.mjs');
+  const { currentVersion, writtenVersion, writtenNumbers } = await import('../tools/version.mjs');
   assert.equal(writtenVersion(), currentVersion(), 'lancer « node tools/version.mjs »');
+  const [a, b] = writtenNumbers(); assert.equal(a, b);
 });
