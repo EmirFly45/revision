@@ -17,16 +17,21 @@ export const showExamples = () => get('reglages')?.examples !== false;
 export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
+/** Sur le téléphone du parent, on essaie les exercices : rien n'entre dans les résultats de l'élève. */
+const trying = () => device.get('role') === 'parent';
 const isDone = (l, s) => !!get(stepId(l.id, s));
 
 export const badge = id => { const s = subject(id); return h('span', { class: `badge ${s.css}` }, `${s.icon} ${s.label}`); };
+/** Accès direct aux exercices, sans passer par les étapes précédentes. */
+const exBtn = (l, cls = '') => fullLesson(l).items?.length ? btn('✏️ Faire les exercices', () => go(`lecon/${l.id}/questions`), cls) : null;
 const exampleTag = l => l.example && h('span', { class: 'badge plain' }, 'Leçon d’exemple');
 
 function lessonCard(l, { withPlan } = {}) {
   const steps = stepsOf(fullLesson(l)).filter(s => !s.optional), done = steps.filter(s => isDone(l, s.id)).length;
   return h('article', { class: 'card lesson' }, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l)), h('h3', {}, l.title),
     withPlan && bar(done, steps.length, `${plural(done, 'étape faite', 'étapes faites')} sur ${steps.length}`),
-    btn(done === 0 ? 'Commencer' : done < steps.length ? 'Continuer' : 'Revoir la leçon', () => go('lecon/' + l.id), withPlan ? '' : 'soft'));
+    btn(done === 0 ? 'Commencer' : done < steps.length ? 'Continuer' : 'Revoir la leçon', () => go('lecon/' + l.id), withPlan ? '' : 'soft'),
+    l.mode === 'preparation' ? null : exBtn(l, 'soft'));
 }
 
 export function home(root) {
@@ -48,6 +53,7 @@ export function lessonView(root, id) {
     h('h1', {}, l.title),
     l.example && h('p', { class: 'info' }, 'Cette leçon sert à essayer l’application. Elle ne vient pas de tes cours.'),
     bar(done, must.length, done === must.length ? 'Toutes les étapes sont faites aujourd’hui. Bravo !' : `${plural(done, 'étape faite', 'étapes faites')} sur ${must.length}`),
+    exBtn(raw, l.mode === 'preparation' ? 'soft' : ''),
     guide(l).length ? btn(['🔊 Fais-moi la leçon', h('small', {}, l.mode === 'preparation' ? 'J’écoute les mots et les consignes, une partie à la fois.' : 'J’écoute la fiche, une partie à la fois.')], () => go(`lecon/${id}/ecouter`), 'choice') : null,
     h('ol', { class: 'steps' }, steps.map((s, i) => h('li', {}, h('a', { href: `#/lecon/${l.id}/${s.id}`, class: `step ${isDone(l, s.id) ? 'done' : ''} ${s === next ? 'next' : ''}` },
       h('span', { class: 'num' }, isDone(l, s.id) ? icon('check') : String(i + 1)), h('span', { class: 'emoji', 'aria-hidden': 'true' }, s.icon),
@@ -60,7 +66,7 @@ function listenView(root, l, steps) {
   const parts = guide(l);
   if (!parts.length) return lessonView(root, l.id);
   add(root, h('p', { class: 'crumb' }, l.title), h('h1', {}, 'Fais-moi la leçon'), reader(parts, { onEnd: async () => {
-    if (steps.some(s => s.id === 'fiche')) await save('step', stepId(l.id, 'fiche'), { lessonId: l.id, step: 'fiche', day: dayKey() });
+    if (!trying() && steps.some(s => s.id === 'fiche')) await save('step', stepId(l.id, 'fiche'), { lessonId: l.id, step: 'fiche', day: dayKey() });
     toast('Tu as écouté toute la leçon. Bravo !');
     go('lecon/' + l.id);
   } }));
@@ -73,7 +79,7 @@ export function stepView(root, id, step) {
   if (step === 'ecouter') return listenView(root, l, steps);
   if (k < 0) return lessonView(root, id);
   const finish = async () => {
-    await save('step', stepId(id, step), { lessonId: id, step, day: dayKey() });
+    if (!trying()) await save('step', stepId(id, step), { lessonId: id, step, day: dayKey() });
     go(steps[k + 1] ? `lecon/${id}/${steps[k + 1].id}` : `lecon/${id}`);
   };
   const body = h('div', {});
@@ -148,11 +154,12 @@ const STEP = {
 
   questions(root, l, { finish }) {
     const items = pickItems(l.items, list('attempt').filter(a => a.lessonId === l.id)), sessionId = uid();
-    if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
+    if (trying()) add(root, h('p', { class: 'info' }, 'Vous êtes sur le téléphone du parent. Vos réponses ne comptent pas dans les résultats de votre enfant.'));
+    else if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
     const box = h('div', {}); add(root, box);
     runSeries(box, items, {
-      onAnswer: ({ item, correct, retry }) => save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
-      onFree: ({ item, answer }) => save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
+      onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
+      onFree: ({ item, answer }) => trying() || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
       onEnd: ({ good, total }) => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
         h('p', {}, total ? `Tu as trouvé ${plural(good, 'bonne réponse', 'bonnes réponses')} du premier coup, sur ${plural(total, 'question', 'questions')}.` : 'Tes réponses sont gardées pour les vérifier ensemble.'),
         h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), btn('Continuer', finish))),
@@ -176,7 +183,7 @@ export function courses(root) {
     const mine = all.filter(l => l.subject === s.id);
     if (!mine.length) continue;
     const row = l => h('li', {}, h('a', { class: 'step', href: `#/lecon/${l.id}` }, h('span', {}, l.title, l.example && h('small', {}, 'Leçon d’exemple'))),
-      !l.example && h('div', { class: 'row tight' }, l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
+      h('div', { class: 'row tight' }, exBtn(l, 'soft small'), !l.example && l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && !l.example && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
     const rev = mine.filter(l => l.mode !== 'preparation'), prep = mine.filter(l => l.mode === 'preparation');
     add(root, accordion(`${s.label} (${plural(mine.length, 'leçon', 'leçons')})`, [
       rev.length ? [h('h3', {}, 'Réviser un cours déjà vu'), h('ul', { class: 'steps' }, rev.map(row))] : null,

@@ -8,7 +8,7 @@ export const stepId = (lessonId, step, day = dayKey()) => `pas:${day}:${lessonId
 
 const STEPS = {
   consignes: ['Je découvre les consignes', '🧭'], fiche: ['Je lis la fiche repère', '📄'], vocab: ['Je découvre les mots', '🖼️'],
-  anim: ['Je regarde la règle en action', '🎬'], questions: ['Je réponds aux questions', '✏️'], oral: ['Je m’entraîne à parler', '🎤'],
+  anim: ['Je regarde la règle en action', '🎬'], questions: ['Je fais les exercices', '✏️'], oral: ['Je m’entraîne à parler', '🎤'],
 };
 /** Étapes réellement disponibles. En préparation, les mots et les consignes viennent AVANT les exercices. */
 export function stepsOf(l) {
