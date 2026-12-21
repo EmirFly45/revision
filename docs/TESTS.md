@@ -49,5 +49,12 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 27 | **Notes.** Terminer une série, puis ouvrir « Progrès » | La note sur 10 s'affiche à la fin, puis dans la courbe de l'élève et dans le suivi du parent |
 | 28 | **Voix naturelle.** Écouter un mot, une question et « Voir en français » dans une leçon du livre | La voix est naturelle, britannique en anglais. « Lentement » ralentit sans déformer |
 | 29 | **Correction orale.** Dans « Je m'entraîne à parler », activer la correction en Wi-Fi, puis répéter une phrase | Le téléphone affiche ce qu'il a compris, les mots justes en vert et les mots à redire en rouge, même sans internet |
+| 30 | **Glisser-déposer.** Dans une question « Put the words in the right order », glisser un mot au doigt jusqu'à une case numérotée | Le mot suit le doigt, la ligne s'entoure en bleu et un trait montre où il va se poser. La page ne défile pas pendant le geste |
+| 31 | **Glisser-déposer, corrections.** Déplacer un mot dans la ligne, en renvoyer un en bas, puis toucher un mot | Le mot change de place ; lâché hors de la ligne, il retourne en bas ; un simple appui le place aussi |
+| 32 | **Glisser-déposer, vérification.** Placer tous les mots dans le désordre et appuyer sur « Vérifier ma phrase » | Les mots bien placés sont en vert, les autres en rouge, avec une légende, puis la correction complète |
+| 33 | **Récolte.** Sur le téléphone de l'élève, répondre juste à une question | Le message « +1 … pour tes renards » s'affiche ; à la fin de la série, le bilan de la récolte et le bouton « Nourrir mes renards » |
+| 34 | **Évolution des renards.** Ouvrir « Mes renards » et donner le panier | Le renard saute, la barre avance ; au passage d'un stade, l'annonce « … a grandi » s'affiche ; après 60 aliments, un nouveau renardeau arrive |
+| 35 | **Renards sur deux téléphones.** Donner le panier sur le téléphone de l'élève, puis ouvrir le suivi sur celui du parent | Le parent voit le même stade, la récolte par compétence et zéro aliment en attente. Il n'a pas de bouton pour nourrir |
+| 36 | **Score d'évolution.** Faire deux séances d'au moins 5 questions sur la même leçon, puis ouvrir le suivi du parent | Le score d'évolution affiche « En progrès », « Stable » ou « En baisse » avec le nombre de points ; les renards ne changent rien à ce score |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

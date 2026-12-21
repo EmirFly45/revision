@@ -3,6 +3,7 @@ import { h, add, btn, accordion, plural } from '../core/ui.js';
 import { list, save, uid, device } from '../core/store.js';
 import { runSeries } from '../learn/exercises.js';
 import { endNote } from './notes.js';
+import { harvestNote } from './foxes.js';
 import { fromBook } from '../learn/plan.js';
 import { wordsOf, todayWords, moreWords, summary, wordSeries } from '../learn/words.js';
 import { listenMini, isMuted, hasVoice } from '../learn/voice.js';
@@ -17,9 +18,9 @@ export function trainWords(root, picked, pool, endButtons) {
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, box);
   runSeries(box, wordSeries(picked, pool, list('attempt'), { audio: !isMuted() && hasVoice('en-GB') }), {
-    english: true, vocab: pool,
+    english: true, vocab: pool, reward: !trying,
     onAnswer: ({ item, correct, retry }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: item.audio ? 'ecoute' : item.type, correct, retry, mode: 'revision', sessionId }),
-    onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'), endNote(end, sessionId),
+    onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'), endNote(end, sessionId), harvestNote(end.gained),
       h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), endButtons())),
   });
 }

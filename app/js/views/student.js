@@ -13,6 +13,7 @@ import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
+import { foxCard, harvestNote } from './foxes.js';
 import { wordsCard, lessonWords, wordsToDo } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
@@ -63,6 +64,7 @@ export function home(root) {
     h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),
     h('p', { class: 'lead' }, plan.length ? 'Voici ton plan du jour. Tu avances à ton rythme.' : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
     plan.length ? todayCard(plan) : null,
+    foxCard(),
     plan.length ? h('h2', {}, 'Le détail') : null,
     wordsCard(),
     ...plan.map(l => lessonCard(l, { withPlan: true })),
@@ -189,13 +191,13 @@ const STEP = {
     else if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
     const box = h('div', {}); add(root, box);
     runSeries(box, items, {
-      english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [],
+      english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [], reward: !trying(),
       onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
       onFree: ({ item, answer }) => trying() || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
-      onEnd: ({ good, total }) => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
+      onEnd: ({ good, total, gained }) => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
         l.mode === 'preparation' ? null : endNote({ good, total }, sessionId),
         h('p', {}, total ? `Tu as trouvé ${plural(good, 'bonne réponse', 'bonnes réponses')} du premier coup, sur ${plural(total, 'question', 'questions')}.` : 'Tes réponses sont gardées pour les vérifier ensemble.'),
-        h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), btn('Continuer', finish))),
+        h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), harvestNote(gained), btn('Continuer', finish))),
     });
   },
 
@@ -232,6 +234,7 @@ export function progress(root) {
   add(root, h('h1', {}, 'Mes progrès'),
     h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, { up: '🌱', stable: '🌿', down: '🤝', none: '🌰' }[e.status]), h('h2', {}, say)),
     notesSection(),
+    foxCard(),
     t.total ? h('div', { class: 'tiles-stat' }, stat('Bonnes réponses depuis le début', t.correct), stat('Questions faites depuis le début', t.total), stat('Réussite depuis le début', `${t.rate} %`), stat('Questions faites ces 7 derniers jours', week.total)) : null,
     ...SUBJECTS.map(s => [s, totals(all.filter(a => a.subject === s.id))]).filter(([, x]) => x.total).map(([s, x]) => h('section', { class: 'card' }, badge(s.id), bar(x.correct, x.total, `${plural(x.correct, 'bonne réponse', 'bonnes réponses')} sur ${x.total}`))));
 }

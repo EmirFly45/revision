@@ -65,3 +65,10 @@ test('une session expirée est renouvelée une seule fois, même avec plusieurs 
   const a = await phone(), s = await a.db.getMeta('session'); await a.db.setMeta('session', { ...s, expires: 0 });
   const r = await Promise.all([a.api.session(), a.api.session(), a.api.session()]); assert.equal(new Set(r.map(x => x.access)).size, 1);
 });
+test('renards : la nourriture donnée sur le téléphone de l’élève arrive chez le parent', async () => {
+  const a = await phone(), b = await phone(); await a.sync(); await b.sync();
+  await a.write('renards', { fed: { vocabulaire: 12, grammaire: 3 } }, Date.now(), { kind: 'renards' });
+  await a.sync(); await b.sync();
+  assert.deepEqual(b.read('renards').data, { fed: { vocabulaire: 12, grammaire: 3 } });
+  assert.equal(b.read('renards').kind, 'renards');
+});

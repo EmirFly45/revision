@@ -202,3 +202,30 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .btn.hear { min-height: 64px; font-size: 1.25rem; }
 .ecoute-mot .shown { margin: 0; font-size: 2rem; font-weight: 700; }
 .ecoute-mot .hint { margin: 0; }
+
+/* Glisser-déposer des étiquettes */
+.arrange { display: grid; gap: .8rem; }
+.btn.tile.drag { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.btn.tile.lifted { opacity: .35; }
+.btn.tile.ghost { position: fixed; z-index: 50; margin: 0; pointer-events: none; box-shadow: 0 8px 20px rgb(0 0 0 / .3); border-color: var(--primaire); }
+.line .slot { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 52px; border: 2px dashed var(--gris); border-radius: 12px; color: var(--gris); font-size: .95rem; }
+.line.target { border-color: var(--primaire); background: var(--doux); }
+.line.over { border-style: solid; box-shadow: 0 0 0 3px var(--primaire); }
+.line .caret { align-self: stretch; width: 5px; min-height: 48px; border-radius: 3px; background: var(--primaire); }
+.pool { min-height: 56px; }
+
+/* Univers des renards */
+.fox { width: 100%; height: auto; display: block; }
+.gain { margin: .2rem 0 0; font-weight: 700; color: var(--ok-texte); }
+.harvest { display: grid; gap: .5rem; justify-items: center; padding: .8rem; border-radius: 14px; background: var(--doux); }
+.harvest p { margin: 0; }
+.foxcard { display: grid; grid-template-columns: 76px 1fr; gap: .8rem; align-items: center; color: var(--encre); text-decoration: none; }
+.foxcard strong { display: block; font-size: 1.15rem; } .foxcard small { display: block; font-size: 1rem; color: var(--gris); }
+.fox-now { justify-items: center; text-align: center; }
+.fox-stage { width: min(220px, 60vw); }
+.fox-stage.happy { animation: hop .6s ease 2; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-14px); } }
+.den { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .8rem; }
+.den figure { margin: 0; display: grid; gap: .3rem; text-align: center; font-size: .95rem; }
+.big-news { font-size: 1.2rem; font-weight: 700; margin: 0; }
+.btn.big-btn { justify-self: stretch; min-height: 60px; font-size: 1.15rem; }

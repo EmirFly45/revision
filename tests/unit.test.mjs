@@ -321,3 +321,33 @@ test('le numéro de version du mode hors ligne est à jour', async () => {
   assert.equal(writtenVersion(), currentVersion(), 'lancer « node tools/version.mjs »');
   const [a, b] = writtenNumbers(); assert.equal(a, b);
 });
+
+// ---------- Univers des renards ----------
+import { harvest, basket, village, changes, stageOf, GROWN, FOODS } from '../app/js/core/foxes.js';
+test('renards : une bonne réponse = un aliment de la bonne sorte, les erreurs ne retirent rien', () => {
+  const at = Date.now();
+  const h = harvest([
+    { correct: true, format: 'qcm', itemId: 'mot:a', at }, { correct: true, format: 'ecoute', itemId: 'mot:b', at },
+    { correct: true, format: 'order', itemId: 'q1', at }, { correct: true, format: 'spell', itemId: 'mot:c', at },
+    { correct: true, format: 'qcm', itemId: 'g1', notion: 'Le pluriel', at }, { correct: false, format: 'qcm', itemId: 'g2', at },
+    { correct: true, retry: true, format: 'qcm', itemId: 'g2', at }, { correct: true, format: 'qcm', itemId: 'g3', at: at - 30 * DAY },
+  ]);
+  assert.deepEqual(h.by, { vocabulaire: 1, ecoute: 1, ecrire: 1, phrases: 1, grammaire: 3 });
+  assert.equal(h.total, 7); assert.equal(h.week, 6); assert.equal(h.today, 6);
+  assert.equal(basket(h, { grammaire: 2 }).total, 5);
+  assert.equal(basket(h, { grammaire: 99 }).by.grammaire, 0, 'jamais négatif');
+  assert.equal(FOODS.length, 5);
+});
+test('renards : les stades montent, un renard étoilé laisse venir un nouveau renardeau', () => {
+  assert.equal(stageOf(0).stageName, 'Renardeau endormi');
+  assert.equal(stageOf(8).stageName, 'Renardeau');
+  assert.equal(stageOf(19).toNext, 1);
+  assert.equal(stageOf(GROWN).next, null);
+  assert.equal(village(0).length, 1);
+  const v = village(GROWN + 3);
+  assert.equal(v.length, 2); assert.equal(v[0].stageName, 'Renard étoilé'); assert.equal(v[1].name, 'Renard polaire'); assert.equal(v[1].food, 3);
+  assert.deepEqual(changes(5, 9).map(n => n.kind), ['grow']);
+  assert.deepEqual(changes(55, 62).map(n => n.kind), ['grow', 'arrive']);
+  assert.deepEqual(changes(9, 12), [], 'manger sans changer de stade ne crée pas d’annonce');
+  assert.equal(village(6 * GROWN).at(-1).name, 'Renard roux numéro 2');
+});

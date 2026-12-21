@@ -80,7 +80,7 @@ export function seriesNotes(attempts) {
 }
 
 const SKILLS = [['vocabulaire', 'Vocabulaire'], ['ecoute', 'Écouter un mot'], ['ecrire', 'Écrire un mot'], ['phrases', 'Construire des phrases'], ['grammaire', 'Grammaire et règles']];
-const skillOf = a => a.format === 'ecoute' ? 'ecoute' : a.format === 'spell' ? 'ecrire' : a.format === 'order' ? 'phrases' : a.itemId?.startsWith('mot:') || /^Vocabulaire/.test(a.notion ?? '') ? 'vocabulaire' : 'grammaire';
+export const skillOf = a => a.format === 'ecoute' ? 'ecoute' : a.format === 'spell' ? 'ecrire' : a.format === 'order' ? 'phrases' : a.itemId?.startsWith('mot:') || /^Vocabulaire/.test(a.notion ?? '') ? 'vocabulaire' : 'grammaire';
 const mean = l => l.length ? Math.round(10 * l.reduce((x, y) => x + y, 0) / l.length) / 10 : null;
 const RECENT = 12; // les 12 dernières réponses comptent : une ancienne erreur finit par disparaître
 

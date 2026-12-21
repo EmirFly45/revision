@@ -3,6 +3,8 @@ import { h, btn, bar } from '../core/ui.js';
 import { listen, speak, stop } from './voice.js';
 import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
+import { foodOf } from '../core/foxes.js';
+import { gainLine } from '../views/foxes.js';
 
 const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
 /** Le texte entre guillemets est dans la langue du cours : il a son propre bouton d'écoute. */
@@ -26,38 +28,26 @@ const FORMATS = {
     const words = it.answer.split(/\s+/);
     let bank = shuffle(words.map((w, i) => ({ w, i })), it.id);
     if (bank.every((t, i) => t.w === words[i])) bank = [...bank.slice(1), bank[0]];
-    const built = [], line = h('div', { class: 'line', 'aria-label': 'Ta phrase' }), pool = h('div', { class: 'tiles' });
-    const check = btn('Vérifier ma phrase', () => {
-      const ok = built.map(t => t.w).join(' ') === words.join(' ');
-      root.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      line.classList.add(ok ? 'right' : 'bad');
-      done(ok, { mine: [built.map(t => t.w).join(' ')], good: [it.answer] });
-    });
-    const draw = () => {
-      line.replaceChildren(...(built.length ? built.map(t => btn(t.w, () => { built.splice(built.indexOf(t), 1); draw(); }, 'tile')) : [h('span', { class: 'hint' }, 'Appuie sur les mots dans le bon ordre.')]));
-      pool.replaceChildren(...bank.filter(t => !built.includes(t)).map(t => btn(t.w, () => { built.push(t); draw(); }, 'tile')));
-      check.disabled = built.length < words.length;
-    };
-    const root = h('div', {}, line, pool, check);
-    draw();
-    return root;
+    return arrange({ bank, total: words.length, lang: it.lang === 'en' ? 'en' : null, label: 'Ta phrase', checkLabel: 'Vérifier ma phrase',
+      hint: 'Glisse les mots avec ton doigt dans les cases, dans le bon ordre. Tu peux aussi toucher un mot pour le placer.',
+      check: got => {
+        const ok = got.join(' ') === words.join(' ');
+        done(ok, { mine: [got.join(' ')], good: [it.answer] });
+        return { ok, places: got.map((w, i) => w === words[i]) };
+      } });
   },
 
   // Écrire un mot anglais avec ses lettres ou ses syllabes : pas de clavier, donc pas de faute de frappe.
   spell(it, done) {
-    let bank = shuffle(it.parts.map(t => ({ t })), it.id);
-    if (bank.every((p, i) => p.t === it.parts[i])) bank = [...bank.slice(1), bank[0]];
-    const built = [], line = h('div', { class: 'line', 'aria-label': 'Ton mot', lang: 'en' }), pool = h('div', { class: 'tiles', lang: 'en' });
-    const join = l => l.map(p => p.t).join(it.glue);
-    const check = btn('Vérifier mon mot', () => { root.querySelectorAll('button').forEach(b => { b.disabled = true; }); const ok = join(built) === it.parts.join(it.glue); line.classList.add(ok ? 'right' : 'bad'); done(ok, { mine: [it.prefix + join(built)], good: [it.answer] }); });
-    const draw = () => {
-      line.replaceChildren(...[it.prefix && h('strong', {}, it.prefix.trim()), ...built.map(p => btn(p.t, () => { built.splice(built.indexOf(p), 1); draw(); }, 'tile')), !built.length && h('span', { class: 'hint', lang: 'fr' }, 'Appuie sur les morceaux dans le bon ordre.')].filter(Boolean));
-      pool.replaceChildren(...bank.filter(p => !built.includes(p)).map(p => btn(p.t, () => { built.push(p); draw(); }, 'tile')));
-      check.disabled = built.length < it.parts.length;
-    };
-    const root = h('div', {}, line, pool, check);
-    draw();
-    return root;
+    let bank = shuffle(it.parts.map(w => ({ w })), it.id);
+    if (bank.every((p, i) => p.w === it.parts[i])) bank = [...bank.slice(1), bank[0]];
+    return arrange({ bank, total: it.parts.length, lang: 'en', label: 'Ton mot', checkLabel: 'Vérifier mon mot', lead: it.prefix && h('strong', {}, it.prefix.trim()),
+      hint: 'Glisse les morceaux avec ton doigt dans les cases, dans le bon ordre. Tu peux aussi toucher un morceau.',
+      check: got => {
+        const ok = got.join(it.glue) === it.parts.join(it.glue);
+        done(ok, { mine: [it.prefix + got.join(it.glue)], good: [it.answer] });
+        return { ok, places: got.map((w, i) => w === it.parts[i]) };
+      } });
   },
 
   match(it, done) {
@@ -111,6 +101,83 @@ const FORMATS = {
   },
 };
 
+/**
+ * Remettre des étiquettes dans l'ordre, au doigt : on glisse une étiquette dans une case de la ligne,
+ * on la déplace dans la ligne, ou on la renvoie en bas. Toucher une étiquette marche aussi.
+ * Les cases vides sont numérotées : l'enfant voit où poser et combien il en reste.
+ */
+function arrange({ bank, total, lang, label, hint, checkLabel, lead, check }) {
+  const built = [];
+  const line = h('div', { class: 'line drop', role: 'group', 'aria-label': label, lang }), pool = h('div', { class: 'tiles pool', lang });
+  const caret = h('span', { class: 'caret', 'aria-hidden': 'true' }), legend = h('p', { class: 'hint', hidden: true }, '🟩 En vert : à la bonne place. 🟥 En rouge : pas à la bonne place.');
+  const near = (el, e, m = 14) => { const r = el.getBoundingClientRect(); return e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m; };
+  const lineTiles = except => [...line.querySelectorAll('.tile')].filter(x => x !== except);
+  /** Place d'arrivée dans la ligne, d'après la position du doigt. */
+  const spot = (e, except) => {
+    const tiles = lineTiles(except);
+    const k = tiles.findIndex(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2); });
+    return k < 0 ? tiles.length : k;
+  };
+
+  function grab(e, t, b) {
+    if (e.button > 0 || b.disabled) return;
+    const x0 = e.clientX, y0 = e.clientY, r = b.getBoundingClientRect();
+    let ghost = null;
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; // petit mouvement : c'est un simple appui
+        ghost = b.cloneNode(true);
+        ghost.className = 'btn tile ghost'; ghost.setAttribute('aria-hidden', 'true'); ghost.removeAttribute('aria-label');
+        Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
+        document.body.append(ghost); b.classList.add('lifted'); line.classList.add('target');
+      }
+      ev.preventDefault();
+      ghost.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px) scale(1.08)`;
+      const over = near(line, ev);
+      line.classList.toggle('over', over);
+      if (over) line.insertBefore(caret, lineTiles(b)[spot(ev, b)] ?? line.querySelector('.slot')); else caret.remove();
+    };
+    const end = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      if (!ghost) return;
+      // L'étiquette est redessinée : l'appui qui finit le glissement ne la reprend pas.
+      ghost.remove(); caret.remove(); b.classList.remove('lifted'); line.classList.remove('target', 'over');
+      if (ev.type === 'pointercancel') return;
+      const at = spot(ev, b), i = built.indexOf(t);
+      if (near(line, ev)) { if (i >= 0) built.splice(i, 1); built.splice(at, 0, t); }
+      else if (i >= 0) built.splice(i, 1); // lâché hors de la ligne : l'étiquette retourne en bas
+      draw();
+    };
+    addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  }
+
+  const tile = (t, placed) => {
+    const b = btn(t.w, () => {
+      if (placed) built.splice(built.indexOf(t), 1); else built.push(t);
+      draw();
+    }, 'tile drag');
+    b.addEventListener('pointerdown', e => grab(e, t, b));
+    return b;
+  };
+  const verify = btn(checkLabel, () => {
+    root.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    const { ok, places } = check(built.map(t => t.w));
+    line.classList.add(ok ? 'right' : 'bad'); pool.replaceChildren();
+    if (!ok) { lineTiles().forEach((x, i) => x.classList.add(places[i] ? 'good' : 'mine')); legend.hidden = false; }
+  });
+  function draw() {
+    line.replaceChildren(...[lead, ...built.map(t => tile(t, true)), ...Array.from({ length: total - built.length }, (_, k) => h('span', { class: 'slot', 'aria-hidden': 'true' }, String(built.length + k + 1)))].filter(Boolean));
+    const left = bank.filter(t => !built.includes(t));
+    pool.replaceChildren(...(left.length ? left.map(t => tile(t, false)) : [h('p', { class: 'hint' }, `Tout est placé. Relis, puis appuie sur « ${checkLabel} ».`)]));
+    verify.disabled = built.length < total;
+  }
+  const root = h('div', { class: 'arrange' }, h('p', { class: 'hint' }, hint), line, legend, pool, verify);
+  draw();
+  return root;
+}
+
 const note1 = (l, t) => { if (!l.includes(t)) l.push(t); };
 
 /** Correction d'une erreur, toujours dans le même ordre : ta réponse, la bonne réponse, l'explication. */
@@ -159,13 +226,14 @@ const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’
  * Lance une série. onAnswer({ item, correct, retry }) est appelé à chaque réponse corrigée.
  * Une question manquée revient une seule fois à la fin, pour s'entraîner : elle n'est pas recomptée.
  */
-export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [] }) {
+export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [], reward = false }) {
   const queue = items.map(item => ({ item, retry: false }));
   let i = 0, good = 0, first = 0;
+  const gained = []; // nourriture des renards gagnée pendant la série
 
   function show() {
     stop();
-    if (i >= queue.length) return onEnd({ good, total: first });
+    if (i >= queue.length) return onEnd({ good, total: first, gained });
     const { item, retry } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
     if (item.intro && !queue[i].seen) {
       queue[i].seen = true;
@@ -181,8 +249,10 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
         onAnswer({ item, correct: ok, retry });
       }
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
+      const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion }) : null;
+      if (food) gained.push(food);
       feedback.replaceChildren(h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
-        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'),
+        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'), food && gainLine(food),
         ok === false ? correction(item, answer, vocab) : h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
         item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
         built || item.sentence ? listen(item.answer && built ? item.answer : item.sentence, lang, item.id.startsWith('mot:') ? 'Écouter le mot' : 'Écouter la phrase') : null, next));
