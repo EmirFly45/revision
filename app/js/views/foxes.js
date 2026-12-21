@@ -150,14 +150,14 @@ const ARABIC = 'foxArabic';
 export const arabicOn = () => device.get(ARABIC) !== false;
 export const setArabic = on => device.set(ARABIC, !!on);
 export const AR_WORDS = [
-  { word: 'Choukran', say: 'Shukran', fr: 'merci', when: 'Le renard le dit pour remercier.' },
+  { word: 'Chokran', say: 'Shukran', fr: 'merci', when: 'Le renard le dit pour remercier.' },
   { word: 'Bismillah', say: 'Bismillah', fr: 'au nom de Dieu', when: 'Le renard le dit avant de manger.' },
   { word: 'Alhamdoulillah', say: 'Alhamdulillah', fr: 'louange à Dieu', when: 'Le renard le dit quand il a fini de manger, ou pour dire qu’il va bien.' },
 ];
 const arabicSound = text => AR_WORDS.reduce((x, w) => x.split(w.word).join(w.say), text);
-/** Merci : « Choukran » quand les mots arabes sont activés, sinon « Thank you ». */
-const thanks = (en = 'Thank you') => arabicOn() ? 'Choukran' : en;
-const thanksFr = () => arabicOn() ? '« Choukran » veut dire merci.' : '';
+/** Merci : « Chokran » quand les mots arabes sont activés, sinon « Thank you ». */
+const thanks = (en = 'Thank you') => arabicOn() ? 'Chokran' : en;
+const thanksFr = () => arabicOn() ? '« Chokran » veut dire merci.' : '';
 
 /**
  * Le repas : « Bismillah » avant de manger, puis « Alhamdoulillah » quand il a fini.
@@ -241,8 +241,8 @@ export function companion(active = true) {
         if (wasSick) { cured++; draw(); play('heal'); }
         else play('hop');
         if (food) { const f = h('span', { class: 'fly', 'aria-hidden': 'true' }, food.emoji); node.append(f); f.addEventListener('animationend', () => f.remove()); }
-        if (wasSick) return say(sick.size ? [`✨ ${thanks()}, doctor! I feel better.`, `Merci, docteur ! Je vais mieux. ${thanksFr()}`] : arabicOn() ? ['✨ Alhamdoulillah, I’m all better! Choukran, doctor!', 'Louange à Dieu, je suis guéri ! Merci, docteur !'] : ['✨ I’m all better! Thank you, doctor!', 'Je suis guéri ! Merci, docteur !']);
-        return say(arabicOn() && k % 3 === 0 ? ['Choukran! 😋 That was yummy.', 'Merci ! (« Choukran » veut dire merci.) C’était bon.'] : pick(YUM, k), food ? [`+1 ${food.emoji} ${food.en}`, `+1 ${food.one}`] : null);
+        if (wasSick) return say(sick.size ? [`✨ ${thanks()}, doctor! I feel better.`, `Merci, docteur ! Je vais mieux. ${thanksFr()}`] : arabicOn() ? ['✨ Alhamdoulillah, I’m all better! Chokran, doctor!', 'Louange à Dieu, je suis guéri ! Merci, docteur !'] : ['✨ I’m all better! Thank you, doctor!', 'Je suis guéri ! Merci, docteur !']);
+        return say(arabicOn() && k % 3 === 0 ? ['Chokran! 😋 That was yummy.', 'Merci ! (« Chokran » veut dire merci.) C’était bon.'] : pick(YUM, k), food ? [`+1 ${food.emoji} ${food.en}`, `+1 ${food.one}`] : null);
       }
       row = 0;
       play('tilt');
