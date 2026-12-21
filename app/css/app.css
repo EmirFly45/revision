@@ -10,6 +10,7 @@
   --encre: #14263a; --gris: #46576a; --fond: #eef3f7; --carte: #ffffff; --blanc: #ffffff; --trait: #c3d0dc;
   --primaire: #12507b; --doux: #dde8f1; --jaune: #ffd04d;
   --fr: #1d5fbf; --fr-doux: #dfeafb; --en: #c25e00; --en-doux: #fde9d2; --autre: #5b4b9a;
+  --serie1: #fde9d2; --serie2: #f6b27a; --serie3: #a84d0b; /* couple: encre sur serie1 */ /* couple: encre sur serie2 */ /* couple: blanc sur serie3 */
   --ok-fond: #d9f2e2; --ok-texte: #0d4527; --aide-fond: #fff0c2; --aide-texte: #453200; --faux-fond: #fbdcd9; --faux-texte: #86130b;
 }
 * { box-sizing: border-box; }
@@ -229,3 +230,53 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .den figure { margin: 0; display: grid; gap: .3rem; text-align: center; font-size: .95rem; }
 .big-news { font-size: 1.2rem; font-weight: 700; margin: 0; }
 .btn.big-btn { justify-self: stretch; min-height: 60px; font-size: 1.15rem; }
+
+/* Renard compagnon pendant une série */
+.buddy { position: relative; display: grid; grid-template-columns: 74px 1fr; gap: .6rem; align-items: center; margin: .2rem 0 .6rem; }
+.buddy-fox { width: 74px; transform-origin: 50% 90%; }
+.bubble { position: relative; margin: 0; padding: .55rem .8rem; border-radius: 14px; background: var(--carte); border: 2px solid var(--trait); font-weight: 600; }
+.bubble::before { content: ''; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--carte); border-left: 2px solid var(--trait); border-bottom: 2px solid var(--trait); transform: rotate(45deg); }
+.bubble-extra { display: block; margin-top: .25rem; font-weight: 400; color: var(--gris); }
+.buddy-fox.hop { animation: hop .55s ease 2; }
+.buddy-fox.tilt { animation: tilt 1.4s ease; }
+.buddy-fox.heal { animation: heal 1.2s ease; }
+@keyframes tilt { 0%, 100% { transform: rotate(0); } 25%, 60% { transform: rotate(-9deg); } }
+@keyframes heal { 0% { filter: none; transform: scale(1); } 40% { filter: drop-shadow(0 0 10px #ffd04d) brightness(1.08); transform: scale(1.12); } 100% { filter: none; transform: scale(1); } }
+.fly { position: absolute; left: 26px; top: -6px; font-size: 1.6rem; pointer-events: none; animation: fly 1s ease forwards; }
+@keyframes fly { 0% { opacity: 0; transform: translate(60px, -10px) scale(1.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(0, 40px) scale(.6); } }
+.fox-stage.small { width: 110px; }
+.fox-stage.evolve { animation: evolve 1.6s ease; }
+@keyframes evolve { 0% { transform: scale(.7); filter: brightness(1.6); } 50% { transform: scale(1.15); filter: drop-shadow(0 0 14px #ffd04d); } 100% { transform: scale(1); filter: none; } }
+.chip.help { font-size: .95rem; }
+.fr-help { margin-top: .4rem; }
+.health.h1 { border-left: 6px solid #7cc4f2; }
+.health.h2 { border-left: 6px solid var(--en); }
+
+/* Séries jour par jour */
+.week { display: grid; gap: .5rem; color: var(--encre); text-decoration: none; }
+.week small { color: var(--gris); }
+.week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; text-align: center; }
+.wday { display: grid; justify-items: center; gap: .15rem; }
+.wday small { font-weight: 700; }
+.dot { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 2px solid var(--trait); background: var(--carte); font-weight: 700; font-size: 1rem; }
+.dot.l1 { background: var(--serie1); border-color: var(--en); }
+.dot.l2 { background: var(--serie2); border-color: var(--serie3); }
+.dot.l3 { background: var(--serie3); border-color: #7a3706; color: var(--blanc); }
+.wday.today .dot { box-shadow: 0 0 0 3px var(--primaire); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cal-head strong { font-size: 1.15rem; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; margin: .5rem 0; }
+.cal-wd { text-align: center; font-weight: 700; color: var(--gris); }
+.cal-day { display: grid; place-items: center; min-height: 48px; padding: .15rem 0; border-radius: 10px; border: 2px solid var(--trait); background: var(--carte); font-weight: 600; line-height: 1.1; }
+.cal-day small { font-size: .75rem; }
+.cal-day.l1 { background: var(--serie1); border-color: var(--en); }
+.cal-day.l2 { background: var(--serie2); border-color: var(--serie3); }
+.cal-day.l3 { background: var(--serie3); border-color: #7a3706; color: var(--blanc); }
+.cal-day.today { box-shadow: 0 0 0 3px var(--primaire); }
+.cal-day.chosen { outline: 3px solid var(--encre); outline-offset: 1px; }
+.cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .95rem; color: var(--gris); }
+.cal-legend .dot { width: 1.8rem; height: 1.8rem; font-size: .8rem; }
+.day-detail { margin-top: .6rem; }
+.chip.tiny { min-height: 0; padding: .1rem .45rem; margin-left: .4rem; font-size: .85rem; vertical-align: middle; }
+.bubble-fr { display: block; margin-top: .3rem; font-weight: 400; font-style: italic; color: var(--gris); }
+.harvest .bubble::before { display: none; }

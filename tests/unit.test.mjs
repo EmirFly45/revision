@@ -351,3 +351,39 @@ test('renards : les stades montent, un renard étoilé laisse venir un nouveau r
   assert.deepEqual(changes(9, 12), [], 'manger sans changer de stade ne crée pas d’annonce');
   assert.equal(village(6 * GROWN).at(-1).name, 'Renard roux numéro 2');
 });
+import { toHeal, sickLevel, healed, days, streak, dayKey } from '../app/js/core/foxes.js';
+test('renards malades : une erreur donne un rhume, la réussite plus tard le soigne, rien n’est retiré', () => {
+  const now = Date.UTC(2026, 11, 21, 12), m = 60_000;
+  const a = [
+    { itemId: 'q1', correct: false, at: now - 10 * m }, { itemId: 'q1', correct: true, retry: true, at: now - 5 * m }, // soigné dans la série
+    { itemId: 'q2', correct: false, at: now - 9 * m },
+    { itemId: 'q3', correct: true, at: now - 8 * m },
+    { itemId: 'q4', correct: false, at: now - 8 * DAY }, // trop vieux : le rhume est parti tout seul
+  ];
+  assert.deepEqual(toHeal(a, now).map(x => x.itemId), ['q2']);
+  assert.equal(healed(a, now - DAY), 1);
+  assert.deepEqual([0, 1, 2, 3, 9].map(sickLevel), [0, 1, 1, 2, 2]);
+  assert.equal(harvest(a, now).total, 2, 'les erreurs ne retirent jamais de nourriture');
+});
+test('séries jour par jour : jours de suite, meilleure suite, la journée en cours reste possible', () => {
+  const at = (d, h = 17) => new Date(2026, 11, d, h).getTime();
+  const a = [
+    { sessionId: 's1', at: at(10), correct: true, lessonTitle: 'Unit 1' }, { sessionId: 's1', at: at(10), correct: false },
+    { sessionId: 's2', at: at(11), correct: true }, { sessionId: 's3', at: at(12), correct: true }, { sessionId: 's4', at: at(12, 19), correct: true, retry: true },
+    { sessionId: 's5', at: at(18), correct: true }, { sessionId: 's6', at: at(19), correct: true }, { sessionId: 's7', at: at(20), correct: true },
+  ];
+  const d = days(a);
+  assert.equal(d.get(dayKey(at(12))).length, 2);
+  assert.deepEqual(d.get(dayKey(at(10)))[0], { id: 's1', title: 'Unit 1', subject: undefined, start: at(10), questions: 2, good: 1, total: 2 });
+  assert.deepEqual(streak(a, at(20, 21)), { current: 3, best: 3, total: 6, today: 1, waiting: false });
+  assert.deepEqual(streak(a, at(21, 9)), { current: 3, best: 3, total: 6, today: 0, waiting: true }, 'pas encore de série aujourd’hui : la suite d’hier tient');
+  assert.equal(streak(a, at(22, 9)).current, 0, 'un jour sauté : nouvelle suite, sans rien retirer');
+});
+import { TIPS } from '../app/js/learn/exercises.js';
+test('consignes des exercices : une version anglaise simple et une aide française pour chacune', () => {
+  for (const [k, [fr, en]] of Object.entries(TIPS)) {
+    assert.ok(fr && en, k);
+    assert.ok(!/[«»éèàêç]/.test(en), en);
+    assert.deepEqual(lintText(fr), [], fr);
+  }
+});

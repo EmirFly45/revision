@@ -2,6 +2,7 @@
 // Rien de ce qui est dit n'est noté ni enregistré dans le suivi.
 import { h, btn, bar, icon } from '../core/ui.js';
 import { listen, speak, stop } from './voice.js';
+import { TIPS, frenchToggle } from './exercises.js';
 import { available, installed, install, prepare, understand, SIZE } from './whisper.js';
 
 const clean = w => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]/gu, '');
@@ -32,6 +33,7 @@ const closeMic = () => { mic?.getTracks().forEach(t => t.stop()); mic = null; };
 
 export function oralSeries(root, sentences, lang, nextBtn) {
   let i = 0;
+  const english = lang.startsWith('en');
   prepare();
   const watch = setInterval(() => { if (!root.isConnected) { clearInterval(watch); if (!document.querySelector('.oral')) closeMic(); } }, 1000); // le micro reste ouvert si un autre exercice oral s'en sert déjà
   const show = () => {
@@ -39,7 +41,8 @@ export function oralSeries(root, sentences, lang, nextBtn) {
     const last = i === sentences.length - 1;
     const next = last ? nextBtn : btn('Phrase suivante', () => { i++; show(); });
     next.classList.add('soft');
-    root.replaceChildren(h('p', { class: 'lead' }, 'Écoute la phrase, puis répète-la à voix haute. Il n’y a pas de note.'),
+    const help = english ? frenchToggle([TIPS.oral[0]]) : null;
+    root.replaceChildren(h('p', { class: 'lead', lang: english ? 'en' : null }, TIPS.oral[english ? 1 : 0]), ...(help ? [h('div', { class: 'row tight' }, help.toggle), help.box] : []),
       bar(i, sentences.length, `Phrase ${i + 1} sur ${sentences.length}`), card(sentences[i], lang, next), next, offerBox() ?? '');
     scrollTo(0, 0);
   };

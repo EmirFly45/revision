@@ -4,9 +4,38 @@ import { listen, speak, stop } from './voice.js';
 import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
 import { foodOf } from '../core/foxes.js';
-import { gainLine } from '../views/foxes.js';
+import { gainLine, companion } from '../views/foxes.js';
 
 const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
+
+// Consignes des exercices : [français, anglais]. Dans une leçon d'anglais, l'élève lit l'anglais ;
+// le français reste à un toucher, avec le bouton « Aide en français ».
+export const TIPS = {
+  order: ['Glisse les mots avec ton doigt dans les cases, dans le bon ordre. Tu peux aussi toucher un mot pour le placer.', 'Drag the words into the boxes, in the right order. You can also tap a word.'],
+  spell: ['Glisse les morceaux avec ton doigt dans les cases, dans le bon ordre. Tu peux aussi toucher un morceau.', 'Drag the pieces into the boxes, in the right order. You can also tap a piece.'],
+  match: ['Appuie sur un élément à gauche, puis sur celui qui va avec à droite.', 'Tap a word on the left. Then tap the word that goes with it on the right.'],
+  sort: ['Lis les mots, puis choisis un panier.', 'Read the words. Then choose a basket.'],
+  qcm: ['Touche la bonne réponse.', 'Tap the right answer.'],
+  listen: ['Le mot anglais n’est pas écrit. Écoute-le. Puis touche sa traduction en français, juste en dessous.', 'The English word is not written. Listen to it. Then tap the French word below.'],
+  look: ['Regarde et écoute ce mot.', 'Look at this word and listen to it.'],
+  retry: ['On essaie cette question encore une fois, pour s’entraîner.', 'Let’s try this question again, to practise.'],
+  oral: ['Écoute la phrase, puis répète-la à voix haute. Il n’y a pas de note.', 'Listen to the sentence. Then say it out loud. There is no mark.'],
+};
+const LABELS = {
+  sentence: ['Ta phrase', 'Your sentence'], word: ['Ton mot', 'Your word'],
+  checkSentence: ['Vérifier ma phrase', 'Check my sentence'], checkWord: ['Vérifier mon mot', 'Check my word'],
+  allPlaced: [null, 'Everything is in place. Read it again, then tap “Check”.'],
+};
+const tip = (it, key) => (TIPS[key] ?? LABELS[key])[it.en ? 1 : 0];
+
+/** Petit bouton discret : il montre (ou cache) la consigne en français, avec sa voix française. */
+export function frenchToggle(texts) {
+  const fr = texts.filter(Boolean), box = h('div', { class: 'info fr-help', hidden: true }, fr.map(t => h('p', {}, t)), listen(fr.join(' '), 'fr-FR', 'Écouter en français'));
+  const toggle = h('button', { type: 'button', class: 'chip help', 'aria-expanded': 'false', onclick: () => {
+    box.hidden = !box.hidden; toggle.setAttribute('aria-expanded', String(!box.hidden)); toggle.textContent = box.hidden ? '🇫🇷 Aide en français' : 'Cacher l’aide';
+  } }, '🇫🇷 Aide en français');
+  return { toggle, box };
+}
 /** Le texte entre guillemets est dans la langue du cours : il a son propre bouton d'écoute. */
 const quoted = q => /«\s*(.+?)\s*»/.exec(q)?.[1];
 
@@ -28,8 +57,8 @@ const FORMATS = {
     const words = it.answer.split(/\s+/);
     let bank = shuffle(words.map((w, i) => ({ w, i })), it.id);
     if (bank.every((t, i) => t.w === words[i])) bank = [...bank.slice(1), bank[0]];
-    return arrange({ bank, total: words.length, lang: it.lang === 'en' ? 'en' : null, label: 'Ta phrase', checkLabel: 'Vérifier ma phrase',
-      hint: 'Glisse les mots avec ton doigt dans les cases, dans le bon ordre. Tu peux aussi toucher un mot pour le placer.',
+    return arrange({ bank, total: words.length, lang: it.lang === 'en' ? 'en' : null, label: tip(it, 'sentence'), checkLabel: tip(it, 'checkSentence'), allPlaced: it.en ? LABELS.allPlaced[1] : null,
+      hint: tip(it, 'order'),
       check: got => {
         const ok = got.join(' ') === words.join(' ');
         done(ok, { mine: [got.join(' ')], good: [it.answer] });
@@ -41,8 +70,8 @@ const FORMATS = {
   spell(it, done) {
     let bank = shuffle(it.parts.map(w => ({ w })), it.id);
     if (bank.every((p, i) => p.w === it.parts[i])) bank = [...bank.slice(1), bank[0]];
-    return arrange({ bank, total: it.parts.length, lang: 'en', label: 'Ton mot', checkLabel: 'Vérifier mon mot', lead: it.prefix && h('strong', {}, it.prefix.trim()),
-      hint: 'Glisse les morceaux avec ton doigt dans les cases, dans le bon ordre. Tu peux aussi toucher un morceau.',
+    return arrange({ bank, total: it.parts.length, lang: 'en', label: tip(it, 'word'), checkLabel: tip(it, 'checkWord'), allPlaced: it.en ? LABELS.allPlaced[1] : null, lead: it.prefix && h('strong', {}, it.prefix.trim()),
+      hint: tip(it, 'spell'),
       check: got => {
         const ok = got.join(it.glue) === it.parts.join(it.glue);
         done(ok, { mine: [it.prefix + got.join(it.glue)], good: [it.answer] });
@@ -54,18 +83,18 @@ const FORMATS = {
     const right = shuffle(it.pairs.map((p, i) => ({ t: p[1], i })), it.id + 'd');
     let sel = null, left = it.pairs.length, errors = 0;
     const log = { mine: [], good: [] };
-    const note = h('p', { class: 'hint', 'aria-live': 'polite' }, 'Appuie sur un élément à gauche, puis sur celui qui va avec à droite.');
+    const note = h('p', { class: 'hint', 'aria-live': 'polite' }, tip(it, 'match'));
     const calm = () => [...L, ...R].forEach(b => b.classList.remove('bad'));
     const L = it.pairs.map((p, i) => btn(p[0], () => { calm(); L.forEach(b => b.classList.remove('sel')); sel = i; L[i].classList.add('sel'); if (it.lang) speak(p[0], voice(it)); }, 'tile'));
     const R = right.map((r, k) => btn(r.t, () => {
       calm();
-      if (sel == null) { note.textContent = 'Choisis d’abord un élément à gauche.'; return; }
+      if (sel == null) { note.textContent = it.en ? 'First, tap a word on the left.' : 'Choisis d’abord un élément à gauche.'; return; }
       if (it.pairs[sel][1] === r.t) {
         const n = it.pairs.length - left + 1;
         for (const b of [L[sel], R[k]]) { b.classList.remove('sel'); b.disabled = true; mark(b, 'good', `Paire ${n}`); }
-        note.textContent = 'Oui, ces deux éléments vont ensemble.'; sel = null;
+        note.textContent = it.en ? 'Yes, they go together!' : 'Oui, ces deux éléments vont ensemble.'; sel = null;
         if (!--left) done(errors === 0, log);
-      } else { errors++; const [a, b] = it.pairs[sel]; L[sel].classList.add('bad'); R[k].classList.add('bad'); note1(log.mine, `« ${a} » avec « ${r.t} »`); note1(log.good, `« ${a} » avec « ${b} »`); note.textContent = '❌ Ces deux éléments ne vont pas ensemble. Essaie une autre association.'; }
+      } else { errors++; const [a, b] = it.pairs[sel]; L[sel].classList.add('bad'); R[k].classList.add('bad'); note1(log.mine, `« ${a} » avec « ${r.t} »`); note1(log.good, `« ${a} » avec « ${b} »`); note.textContent = it.en ? '❌ They don’t go together. Try another one.' : '❌ Ces deux éléments ne vont pas ensemble. Essaie une autre association.'; }
     }, 'tile'));
     return h('div', {}, note, h('div', { class: 'match' }, h('div', {}, L), h('div', {}, R)));
   },
@@ -74,16 +103,16 @@ const FORMATS = {
     const cards = shuffle(it.cards.map((c, i) => ({ t: c[0], bin: c[1], i })), it.id);
     let k = 0, errors = 0;
     const log = { mine: [], good: [] };
-    const cur = h('div', { class: 'sortcard' }, cards[0].t), note = h('p', { class: 'hint', 'aria-live': 'polite' }, 'Lis les mots, puis choisis un panier.');
+    const cur = h('div', { class: 'sortcard' }, cards[0].t), note = h('p', { class: 'hint', 'aria-live': 'polite' }, tip(it, 'sort'));
     const bins = it.bins.map((b, j) => {
       const content = h('div', { class: 'bin-in' });
       const node = h('button', { type: 'button', class: 'bin', onclick: () => {
         const c = cards[k];
         bins.forEach(x => x.classList.remove('bad'));
-        if (c.bin !== j) { errors++; node.classList.add('bad'); note1(log.mine, `« ${c.t} » dans « ${b} »`); note1(log.good, `« ${c.t} » dans « ${it.bins[c.bin]} »`); note.textContent = '❌ Ce n’est pas le bon panier. Essaie l’autre panier.'; return; }
-        content.append(h('span', {}, c.t)); note.textContent = 'Oui, c’est le bon panier.';
+        if (c.bin !== j) { errors++; node.classList.add('bad'); note1(log.mine, `« ${c.t} » dans « ${b} »`); note1(log.good, `« ${c.t} » dans « ${it.bins[c.bin]} »`); note.textContent = it.en ? '❌ Not this basket. Try the other basket.' : '❌ Ce n’est pas le bon panier. Essaie l’autre panier.'; return; }
+        content.append(h('span', {}, c.t)); note.textContent = it.en ? 'Yes, that’s the right basket!' : 'Oui, c’est le bon panier.';
         if (++k < cards.length) { cur.textContent = cards[k].t; cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop'); }
-        else { cur.textContent = 'Tous les mots sont rangés.'; bins.forEach(x => { x.disabled = true; }); done(errors === 0, log); }
+        else { cur.textContent = it.en ? 'All the words are in a basket.' : 'Tous les mots sont rangés.'; bins.forEach(x => { x.disabled = true; }); done(errors === 0, log); }
       } }, h('strong', {}, b), content);
       return node;
     });
@@ -106,7 +135,7 @@ const FORMATS = {
  * on la déplace dans la ligne, ou on la renvoie en bas. Toucher une étiquette marche aussi.
  * Les cases vides sont numérotées : l'enfant voit où poser et combien il en reste.
  */
-function arrange({ bank, total, lang, label, hint, checkLabel, lead, check }) {
+function arrange({ bank, total, lang, label, hint, checkLabel, allPlaced, lead, check }) {
   const built = [];
   const line = h('div', { class: 'line drop', role: 'group', 'aria-label': label, lang }), pool = h('div', { class: 'tiles pool', lang });
   const caret = h('span', { class: 'caret', 'aria-hidden': 'true' }), legend = h('p', { class: 'hint', hidden: true }, '🟩 En vert : à la bonne place. 🟥 En rouge : pas à la bonne place.');
@@ -170,7 +199,7 @@ function arrange({ bank, total, lang, label, hint, checkLabel, lead, check }) {
   function draw() {
     line.replaceChildren(...[lead, ...built.map(t => tile(t, true)), ...Array.from({ length: total - built.length }, (_, k) => h('span', { class: 'slot', 'aria-hidden': 'true' }, String(built.length + k + 1)))].filter(Boolean));
     const left = bank.filter(t => !built.includes(t));
-    pool.replaceChildren(...(left.length ? left.map(t => tile(t, false)) : [h('p', { class: 'hint' }, `Tout est placé. Relis, puis appuie sur « ${checkLabel} ».`)]));
+    pool.replaceChildren(...(left.length ? left.map(t => tile(t, false)) : [h('p', { class: 'hint' }, allPlaced ?? `Tout est placé. Relis, puis appuie sur « ${checkLabel} ».`)]));
     verify.disabled = built.length < total;
   }
   const root = h('div', { class: 'arrange' }, h('p', { class: 'hint' }, hint), line, legend, pool, verify);
@@ -190,8 +219,8 @@ function correction(item, { mine, good }, vocab) {
 function mark(b, cls, text) { b.classList.add(cls); b.append(h('small', {}, text)); }
 
 /** Un mot nouveau est montré avant d'être demandé. */
-function introCard(v, go) {
-  return h('section', { class: 'card vocab' }, h('p', { class: 'tag' }, 'Regarde et écoute ce mot.'), v.emoji && h('div', { class: 'picture' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, v.emoji)),
+function introCard(v, go, en = false) {
+  return h('section', { class: 'card vocab' }, h('p', { class: 'tag' }, TIPS.look[en ? 1 : 0]), v.emoji && h('div', { class: 'picture' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, v.emoji)),
     h('h2', { lang: 'en' }, v.word), h('p', { class: 'trad' }, v.fr), listen(v.word, 'en-GB', 'Écouter le mot'),
     v.ex && h('div', { class: 'exemple' }, h('p', { lang: 'en' }, v.ex), v.exFr && h('p', { class: 'trad' }, v.exFr), listen(v.ex, 'en-GB', 'Écouter la phrase')), btn('J’ai bien regardé', go));
 }
@@ -200,24 +229,25 @@ function introCard(v, go) {
  * Question d'écoute : le mot anglais n'est pas écrit. Un seul gros bouton pour l'entendre,
  * une phrase qui le dit clairement, et le mot écrit à un clic si l'enfant n'entend pas.
  */
-export function wordToHear(word) {
-  const show = btn('👀 Je n’entends pas : montrer le mot', () => show.replaceWith(h('p', { class: 'shown', lang: 'en' }, word)), 'soft small');
+export function wordToHear(word, en = false) {
+  const show = btn(en ? '👀 I can’t hear it: show the word' : '👀 Je n’entends pas : montrer le mot', () => show.replaceWith(h('p', { class: 'shown', lang: 'en' }, word)), 'soft small');
   return h('div', { class: 'ecoute-mot' },
-    h('p', { class: 'tag' }, '👂 Le mot anglais n’est pas écrit. Écoute-le.'),
+    h('p', { class: 'tag', lang: en ? 'en' : null }, en ? '👂 The English word is not written. Listen to it.' : '👂 Le mot anglais n’est pas écrit. Écoute-le.'),
     h('div', { class: 'row tight' },
       h('button', { type: 'button', class: 'btn hear', onclick: () => speak(word, 'en-GB'), 'aria-label': 'Écouter le mot anglais' }, '🔊 Écouter le mot'),
       h('button', { type: 'button', class: 'chip', onclick: () => speak(word, 'en-GB', true), 'aria-label': 'Écouter le mot lentement' }, '🐢 Lentement')),
     show,
-    h('p', { class: 'hint' }, 'Puis touche sa traduction en français, juste en dessous ⬇️'));
+    h('p', { class: 'hint', lang: en ? 'en' : null }, en ? 'Then tap the French word below ⬇️' : 'Puis touche sa traduction en français, juste en dessous ⬇️'));
 }
 
-/** Question d'une leçon d'anglais : écrite en anglais, avec le français à un clic. */
-function englishHead(item, en) {
-  const fr = frenchHelp(item), help = h('div', { class: 'info', hidden: true }, h('p', {}, fr), listen(fr, 'fr-FR', 'Écouter en français'));
-  const toggle = btn('Voir en français', () => { help.hidden = !help.hidden; toggle.setAttribute('aria-expanded', String(!help.hidden)); toggle.textContent = help.hidden ? 'Voir en français' : 'Cacher le français'; }, 'soft small', { 'aria-expanded': 'false' });
-  if (item.audio) return [h('h2', { lang: 'en' }, en.q), wordToHear(item.audio), h('div', { class: 'row tight' }, toggle), help];
-  return [h('h2', { lang: 'en' }, en.q), h('div', { class: 'row tight' }, listen(en.say, 'en-GB', 'Écouter la question'),
-    en.french ? h('button', { type: 'button', class: 'chip', onclick: () => speak(en.french, 'fr-FR') }, 'Écouter le mot français') : null, toggle), help];
+/** Question d'une leçon d'anglais : la question et la consigne sont écrites en anglais, le français reste à un toucher. */
+function englishHead(item, en, retry) {
+  const kind = item.audio ? 'listen' : item.type;
+  const { toggle, box } = frenchToggle([retry && TIPS.retry[0], frenchHelp(item), TIPS[kind]?.[0]]);
+  if (item.audio) return [h('h2', { lang: 'en' }, en.q), wordToHear(item.audio, true), h('div', { class: 'row tight' }, toggle), box];
+  return [h('h2', { lang: 'en' }, en.q), TIPS[kind] && kind !== 'order' && kind !== 'spell' && kind !== 'match' && kind !== 'sort' ? h('p', { class: 'hint', lang: 'en' }, TIPS[kind][1]) : null,
+    h('div', { class: 'row tight' }, listen(en.say, 'en-GB', 'Écouter la question'),
+    en.french ? h('button', { type: 'button', class: 'chip', onclick: () => speak(en.french, 'fr-FR') }, 'Écouter le mot français') : null, toggle), box];
 }
 
 const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’est juste, bien joué !'];
@@ -230,19 +260,20 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
   const queue = items.map(item => ({ item, retry: false }));
   let i = 0, good = 0, first = 0;
   const gained = []; // nourriture des renards gagnée pendant la série
+  const buddy = companion(reward); // le renard qui accompagne la série
 
   function show() {
     stop();
-    if (i >= queue.length) return onEnd({ good, total: first, gained });
+    if (i >= queue.length) return onEnd({ good, total: first, gained, cured: buddy.cured });
     const { item, retry } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
     if (item.intro && !queue[i].seen) {
       queue[i].seen = true;
-      root.replaceChildren(bar(i, queue.length, `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show));
+      root.replaceChildren(bar(i, queue.length, english ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show, english));
       return scrollTo(0, 0);
     }
-    const en = english ? inEnglish(item) : null;
+    const en = (typeof english === 'function' ? english(item) : english) ? inEnglish(item) : null;
     const feedback = h('div', { 'aria-live': 'polite' });
-    const body = FORMATS[item.type](en?.bins ? { ...item, bins: en.bins } : item, (ok, answer) => {
+    const body = FORMATS[item.type](en ? { ...item, en: true, bins: en.bins ?? item.bins } : item, (ok, answer) => {
       if (ok === null) onFree?.({ item, answer });
       else {
         if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true }); }
@@ -251,7 +282,8 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
       const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion }) : null;
       if (food) gained.push(food);
-      feedback.replaceChildren(h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
+      buddy.answer(ok, item, food);
+      feedback.replaceChildren(buddy.node, h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
         h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'), food && gainLine(food),
         ok === false ? correction(item, answer, vocab) : h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
         item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
@@ -259,11 +291,12 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       feedback.scrollIntoView({ block: 'nearest' });
       next.focus({ preventScroll: true });
     });
-    root.replaceChildren(bar(i, queue.length, `Question ${i + 1} sur ${queue.length}`),
+    buddy.start(i, queue.length, retry);
+    root.replaceChildren(bar(i, queue.length, en ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), buddy.node,
       h('section', { class: 'card question' },
-        retry && h('p', { class: 'tag' }, 'On essaie cette question encore une fois, pour s’entraîner.'),
+        retry && h('p', { class: 'tag', lang: en ? 'en' : null }, TIPS.retry[en ? 1 : 0]),
         item.showPic && item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
-        en ? englishHead(item, en) : item.audio ? [h('h2', {}, item.q), wordToHear(item.audio)] : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
+        en ? englishHead(item, en, retry) : item.audio ? [h('h2', {}, item.q), wordToHear(item.audio)] : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
           item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null)],
         body, feedback));
     scrollTo(0, 0);
