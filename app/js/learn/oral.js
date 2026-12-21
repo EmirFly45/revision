@@ -21,7 +21,8 @@ export function compare(sentence, hypotheses) {
 const Reco = () => globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 let canCorrect = true, empty = 0; // sur certains téléphones, la reconnaissance existe mais ne répond pas
 
-// Le micro reste ouvert pendant l'étape : sur iPhone, le rouvrir à chaque phrase peut donner un son vide.
+// Le micro est ouvert pour un essai, puis fermé : sur iPhone, tant qu'il est ouvert, le son sort tout bas
+// par l'écouteur du haut, et « Écouter la phrase » semble ne plus marcher.
 let mic = null;
 async function openMic() {
   if (mic?.active && mic.getAudioTracks().every(t => t.readyState === 'live' && t.enabled && !t.muted)) return mic;
@@ -29,16 +30,8 @@ async function openMic() {
   mic = await navigator.mediaDevices.getUserMedia({ audio: true });
   return mic;
 }
-/**
- * Avant d'ouvrir le micro : couper la voix (« Écouter la phrase », « Lentement ») et attendre qu'elle soit vraiment finie.
- * Sur iPhone, ouvrir le micro pendant une lecture peut donner un son vide ou bloquer la reconnaissance.
- */
-async function silence() {
-  stop();
-  const t0 = Date.now(), synth = globalThis.speechSynthesis;
-  while (synth?.speaking && Date.now() - t0 < 1500) { synth.cancel(); await new Promise(r => setTimeout(r, 100)); }
-  await new Promise(r => setTimeout(r, 250));
-}
+/** Avant d'ouvrir le micro : couper tout de suite la voix (« Écouter la phrase », « Lentement »), sans attendre. */
+function silence() { stop(); try { globalThis.speechSynthesis?.cancel(); } catch { /* pas de voix */ } }
 const closeMic = () => { mic?.getTracks().forEach(t => t.stop()); mic = null; };
 
 export function oralSeries(root, sentences, lang, nextBtn) {
@@ -79,14 +72,13 @@ function card(text, lang, next) {
   /** Arrête proprement l'essai en cours : micro, reconnaissance, minuteries. */
   const dispose = () => { attempt++; const c = cleanup; cleanup = null; c?.(); active = null; };
 
-  async function start() {
+  // Sur iPhone, le micro et la reconnaissance doivent démarrer pendant le toucher lui-même :
+  // aucune attente entre l'appui sur « Parler » et leur démarrage.
+  function start() {
     dispose();
     const me = attempt;
     out.replaceChildren(); plain();
-    talk.disabled = true; tell('Un instant…');
-    await silence(); // la voix d'« Écouter la phrase » doit être finie avant d'ouvrir le micro
-    talk.disabled = false; tell(null);
-    if (!current(me)) return;
+    silence();
     return !installed() && Reco() && canCorrect ? recognise(me) : record(me);
   }
 
@@ -155,10 +147,11 @@ function card(text, lang, next) {
   // 2. Sinon : on s'enregistre, puis on compare avec le modèle.
   async function record(me) {
     let stream, ctx;
-    try { ctx = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); } catch { ctx = null; }
+    try { ctx = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); ctx.resume?.().catch?.(() => {}); } catch { ctx = null; } // créé pendant le toucher : sinon l'iPhone le laisse en pause
     const closeCtx = () => { if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {}); };
-    try { stream = await openMic(); }
-    catch { closeCtx(); if (!current(me)) return; message('Le micro n’est pas disponible. Un adulte peut l’autoriser dans les réglages du téléphone. Tu peux aussi lire la phrase à voix haute, puis continuer.'); return invite(); }
+    talk.disabled = true; // le temps que le micro s'ouvre
+    try { stream = await openMic(); talk.disabled = false; }
+    catch { talk.disabled = false; closeCtx(); if (!current(me)) return; message('Le micro n’est pas disponible. Un adulte peut l’autoriser dans les réglages du téléphone. Tu peux aussi lire la phrase à voix haute, puis continuer.'); return invite(); }
     if (!current(me)) return closeCtx();
     let rec;
     try { rec = new MediaRecorder(stream); }
@@ -173,7 +166,7 @@ function card(text, lang, next) {
       if (over) return; over = true;
       const silent = an && ctx.state === 'running' && !spoke;
       off(); if (cleanup === off) cleanup = null;
-      if (silent) closeMic(); // un son vide : au prochain essai, le micro est rouvert à neuf
+      closeMic(); // micro fermé après chaque essai : le son du téléphone redevient normal
       if (!current(me)) return;
       live(false);
       // Le niveau du micro n'est qu'un indice : le son est quand même vérifié.

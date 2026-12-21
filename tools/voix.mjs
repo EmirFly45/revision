@@ -10,6 +10,8 @@ import { guide } from '../app/js/learn/guide.js';
 import { inEnglish, frenchHelp } from '../app/js/learn/english.js';
 import { wordsOf, question } from '../app/js/learn/words.js';
 import { voiceKey, spokenText } from '../app/js/learn/recorded.js';
+import { foxLines } from '../app/js/content/fox-lines.js';
+import { COURS } from '../app/js/content/vocab-cours.js';
 
 const EN = 'en-GB', FR = 'fr-FR';
 export const SAMPLES = { [EN]: 'Hello! My name is Emma. I live in a small village.', [FR]: 'Bonjour ! Je suis prête à lire la leçon.' };
@@ -29,6 +31,8 @@ export function allTexts() {
     if (it.lang) for (const p of it.pairs ?? []) put(pack, p[0], lang);
   };
   for (const [lang, t] of Object.entries(SAMPLES)) put('commun', t, lang);
+  for (const t of foxLines()) put('renard', t, EN); // tout ce que dit le renard, avec la voix naturelle
+  for (const l of COURS) for (const v of l.vocab) put('cours-mots', v.word, EN); // les mots des fiches du cours
   for (const l of [...ENGLISH1, ...EXAMPLES].map(fullLesson)) {
     const p = l.id, lang = subject(l.subject).voice, en = l.subject === 'en', f = sigleFilter();
     for (const part of guide(l)) for (const x of part.lines) put(p, x.say, x.lang);
