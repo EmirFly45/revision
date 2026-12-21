@@ -1,2 +1,2 @@
 // Écrit par « node tools/version.mjs » : ne pas modifier à la main.
-export const NUMBER = 17;
+export const NUMBER = 18;

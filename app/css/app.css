@@ -196,3 +196,9 @@ fieldset { border: 0; margin: 0; padding: 0; } legend { font-weight: 700; paddin
 dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); max-width: min(34rem, calc(100vw - 2rem)); } dialog::backdrop { background: rgb(20 38 58 / .6); }
 .ask[open] { display: grid; gap: 1rem; } .viewer[open] { display: grid; gap: .8rem; width: 100%; max-height: 92vh; overflow: auto; grid-template-columns: minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition: none !important; } }
+
+.ecoute-mot { display: grid; gap: .6rem; padding: 1rem; border-radius: 16px; background: var(--doux); }
+.ecoute-mot .tag { margin: 0; }
+.btn.hear { min-height: 64px; font-size: 1.25rem; }
+.ecoute-mot .shown { margin: 0; font-size: 2rem; font-weight: 700; }
+.ecoute-mot .hint { margin: 0; }

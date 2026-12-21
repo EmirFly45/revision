@@ -129,13 +129,28 @@ function introCard(v, go) {
     v.ex && h('div', { class: 'exemple' }, h('p', { lang: 'en' }, v.ex), v.exFr && h('p', { class: 'trad' }, v.exFr), listen(v.ex, 'en-GB', 'Écouter la phrase')), btn('J’ai bien regardé', go));
 }
 
+/**
+ * Question d'écoute : le mot anglais n'est pas écrit. Un seul gros bouton pour l'entendre,
+ * une phrase qui le dit clairement, et le mot écrit à un clic si l'enfant n'entend pas.
+ */
+export function wordToHear(word) {
+  const show = btn('👀 Je n’entends pas : montrer le mot', () => show.replaceWith(h('p', { class: 'shown', lang: 'en' }, word)), 'soft small');
+  return h('div', { class: 'ecoute-mot' },
+    h('p', { class: 'tag' }, '👂 Le mot anglais n’est pas écrit. Écoute-le.'),
+    h('div', { class: 'row tight' },
+      h('button', { type: 'button', class: 'btn hear', onclick: () => speak(word, 'en-GB'), 'aria-label': 'Écouter le mot anglais' }, '🔊 Écouter le mot'),
+      h('button', { type: 'button', class: 'chip', onclick: () => speak(word, 'en-GB', true), 'aria-label': 'Écouter le mot lentement' }, '🐢 Lentement')),
+    show,
+    h('p', { class: 'hint' }, 'Puis touche sa traduction en français, juste en dessous ⬇️'));
+}
+
 /** Question d'une leçon d'anglais : écrite en anglais, avec le français à un clic. */
 function englishHead(item, en) {
   const fr = frenchHelp(item), help = h('div', { class: 'info', hidden: true }, h('p', {}, fr), listen(fr, 'fr-FR', 'Écouter en français'));
   const toggle = btn('Voir en français', () => { help.hidden = !help.hidden; toggle.setAttribute('aria-expanded', String(!help.hidden)); toggle.textContent = help.hidden ? 'Voir en français' : 'Cacher le français'; }, 'soft small', { 'aria-expanded': 'false' });
+  if (item.audio) return [h('h2', { lang: 'en' }, en.q), wordToHear(item.audio), h('div', { class: 'row tight' }, toggle), help];
   return [h('h2', { lang: 'en' }, en.q), h('div', { class: 'row tight' }, listen(en.say, 'en-GB', 'Écouter la question'),
-    en.french ? h('button', { type: 'button', class: 'chip', onclick: () => speak(en.french, 'fr-FR') }, 'Écouter le mot français') : null,
-    item.audio ? listen(item.audio, 'en-GB', 'Écouter le mot') : null, toggle), help];
+    en.french ? h('button', { type: 'button', class: 'chip', onclick: () => speak(en.french, 'fr-FR') }, 'Écouter le mot français') : null, toggle), help];
 }
 
 const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’est juste, bien joué !'];
@@ -178,9 +193,8 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       h('section', { class: 'card question' },
         retry && h('p', { class: 'tag' }, 'On essaie cette question encore une fois, pour s’entraîner.'),
         item.showPic && item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
-        en ? englishHead(item, en) : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', item.audio || (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
-          item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null,
-          item.audio ? listen(item.audio, 'en-GB', 'Écouter le mot') : null)],
+        en ? englishHead(item, en) : item.audio ? [h('h2', {}, item.q), wordToHear(item.audio)] : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
+          item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null)],
         body, feedback));
     scrollTo(0, 0);
     if (item.audio) speak(item.audio, 'en-GB');
