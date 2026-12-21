@@ -1,6 +1,7 @@
 // Écrans de l'univers des renards : la tanière de l'élève, le petit rappel de l'accueil et le suivi du parent.
 import { h, s, add, btn, plural, toast } from '../core/ui.js';
 import { list, get, save, device } from '../core/store.js';
+import { speak, isMuted, hasVoice } from '../learn/voice.js';
 import { frenchToggle } from '../learn/exercises.js';
 import { FOODS, STAGES, GROWN, SPECIES, harvest, basket, fedTotal, village, changes, toHeal, sickLevel, HEALTH, healed } from '../core/foxes.js';
 
@@ -54,7 +55,9 @@ export function foxSvg(fox, { locked = false, sick = 0, awake = false } = {}) {
           ...[eye(47), eye(73)].flat(),
           s('circle', { cx: 39, cy: 52, r: 4, fill: '#f08a8a', opacity: .55 }), s('circle', { cx: 81, cy: 52, r: 4, fill: '#f08a8a', opacity: .55 }),
           s('ellipse', { cx: 60, cy: 56, rx: 4.2, ry: 3.2, fill: ink }),
-          asleep || sick === 2 ? null : s('path', { d: 'M55.5 60.5 q4.5 3.5 9 0', fill: 'none', ...line, 'stroke-width': 2 }),
+          asleep || sick === 2 ? null : s('path', { class: 'smile', d: 'M55.5 60.5 q4.5 3.5 9 0', fill: 'none', ...line, 'stroke-width': 2 }),
+          // bouche ouverte : visible seulement quand le renard parle (classe « talking » autour du dessin)
+          asleep ? null : s('ellipse', { class: 'mouth-open', cx: 60, cy: 62.5, rx: 3.6, ry: 3.4, fill: '#7a2e2e', stroke: ink, 'stroke-width': 1.5 }),
           // petit rhume : une goutte au nez ; malade : un thermomètre et une poche de glace
           sick === 1 ? s('path', { d: 'M65 58 q3 5 0 8 q-3 -3 0 -8 Z', fill: '#7cc4f2', stroke: '#2a6f9e', 'stroke-width': 1.2 }) : null,
           ...(sick === 2 ? [s('path', { d: 'M61 62 L82 70', stroke: ink, 'stroke-width': 5.5, 'stroke-linecap': 'round' }), s('path', { d: 'M61 62 L82 70', stroke: '#ffffff', 'stroke-width': 3, 'stroke-linecap': 'round' }), s('circle', { cx: 83, cy: 70.5, r: 3.2, fill: '#e2463c', stroke: ink, 'stroke-width': 1.5 }),
@@ -67,6 +70,16 @@ const growBar = fox => fox.next
   ? h('div', { class: 'progress' }, h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(fox.next.need), 'aria-valuenow': String(fox.food), 'aria-label': `Nourriture de ${fox.name}` }, h('div', { class: 'fill', style: `width:${100 * fox.food / fox.next.need}%` })),
     h('span', {}, `Encore ${plural(fox.toNext, 'aliment', 'aliments')} pour devenir ${fox.next.name}.`))
   : h('p', { class: 'feedback yes' }, `🌟 ${fox.name} est un Renard étoilé. Il a fini de grandir !`);
+
+/** Les stades en anglais, pour ce que dit le renard. */
+export const STAGE_EN = ['sleepy baby fox', 'baby fox', 'young fox', 'big fox', 'Star Fox'];
+
+/** Le chemin du renard : les 5 stades, celui d'aujourd'hui en avant, avec la nourriture qu'il faut pour chacun. */
+export function journey(fox) {
+  return h('ol', { class: 'journey', 'aria-label': 'Les 5 stades du renard' }, STAGES.map((st, i) => h('li', { class: i < fox.stage ? 'done' : i === fox.stage ? 'now' : 'later' },
+    h('span', { class: 'j-fox' }, foxSvg({ ...fox, stage: i, stageName: st.name }, { awake: true })),
+    h('small', {}, i < fox.stage ? '✅' : i === fox.stage ? '⭐ ' + (fox.food ?? 0) : `🍽️ ${st.need}`), h('span', { class: 'sr' }, st.name))));
+}
 
 /** Petite phrase après une bonne réponse. */
 export const gainLine = food => h('p', { class: 'gain' }, `+1 ${food.emoji} ${food.one} pour tes renards`);
@@ -93,14 +106,15 @@ export function harvestNote(gained, cured = 0) {
   const fox = current(), hl = health(), pic = h('div', { class: 'fox-stage small' }, foxSvg(fox, { sick: hl.level, awake: true }));
   const box = h('div', { class: 'harvest' }, pic,
     gained?.length ? h('p', {}, `🧺 Tu as récolté : ${foods(by)}.`) : null,
-    cured ? (() => { const b = englishBubble(); b.say([`🩺 You made me better ${cured} ${cured > 1 ? 'times' : 'time'}. Thank you, doctor!`], [`Tu m’as soigné : ${plural(cured, 'question réussie', 'questions réussies')} après une erreur. Merci, docteur !`]); return b.node; })() : null);
+    cured ? (() => { const b = englishBubble(pic); b.say([`🩺 You made me better ${cured} ${cured > 1 ? 'times' : 'time'}. Thank you, doctor!`], [`Tu m’as soigné : ${plural(cured, 'question réussie', 'questions réussies')} après une erreur. Merci, docteur !`], { auto: true }); return b.node; })() : null);
   if (isParent() || !basket(harvest(list('attempt')), fedOf()).total) return add(box, h('a', { class: 'btn soft small', href: '#/renards' }, '🦊 Voir mes renards'));
   const give = btn(`🍽️ Donner à manger à ${fox.name}`, async () => {
     give.disabled = true;
     const news = await feed(), after = current(), grew = news.length > 0;
     pic.replaceChildren(foxSvg(after, { sick: hl.level, awake: true }));
     pic.classList.remove('happy', 'evolve'); void pic.offsetWidth; pic.classList.add(grew ? 'evolve' : 'happy');
-    give.replaceWith(h('div', { 'aria-live': 'polite' }, h('p', { class: grew ? 'big-news' : '' }, grew ? news.map(newsLine).join(' ') : ''), grew ? null : (() => { const b = englishBubble(); b.say(['😋 Yum! That was delicious. Thank you!'], [`Miam ! ${fox.name} a bien mangé. Merci !`]); return b.node; })(),
+    give.replaceWith(h('div', { 'aria-live': 'polite' }, h('p', { class: grew ? 'big-news' : '' }, grew ? news.map(newsLine).join(' ') : ''), (() => { const b = englishBubble(pic); grew ? (news.some(n => n.kind !== 'grow') ? b.say([`🎁 A new baby fox is here! Say hello to me: I’m your ${after.en}.`], [`Un nouveau renardeau est arrivé : ${after.name} !`], { auto: true })
+        : b.say([`🎉 Look! I grew up. I’m a ${STAGE_EN[after.stage]} now!`], [`Regarde ! J’ai grandi. Je suis maintenant un ${after.stageName} !`], { auto: true })) : b.say(['😋 Yum! That was delicious. Thank you!'], [`Miam ! ${fox.name} a bien mangé. Merci !`], { auto: true }); return b.node; })(),
       after.next ? h('p', { class: 'hint' }, `Encore ${plural(after.toNext, 'aliment', 'aliments')} pour devenir ${after.next.name}.`) : null,
       h('a', { class: 'btn soft small', href: '#/renards' }, '🦊 Voir ma tanière')));
   }, 'big-btn');
@@ -112,7 +126,7 @@ export function foxCard() {
   const h0 = harvest(list('attempt')), fed = fedOf(), b = basket(h0, fed), fox = village(fedTotal(fed)).at(-1), hl = health();
   return h('a', { class: 'card foxcard', href: '#/renards' }, foxSvg(fox, { sick: hl.level }),
     h('span', {}, h('strong', {}, '🦊 Mes renards'),
-      h('small', {}, hl.level ? `${fox.name} a ${hl.level === 1 ? 'un petit rhume 🤧' : 'besoin de soins 🤒'}. Réussis les questions à revoir pour le soigner.`
+      h('small', {}, !guideSeen() && !isParent() ? 'Touche ici pour découvrir comment jouer avec ton renard 🎓' : hl.level ? `${fox.name} a ${hl.level === 1 ? 'un petit rhume 🤧' : 'besoin de soins 🤒'}. Réussis les questions à revoir pour le soigner.`
         : b.total ? `Tu as ${plural(b.total, 'aliment', 'aliments')} à donner à ${fox.name}.` : `${fox.name} : ${fox.stageName}. Chaque bonne réponse rapporte à manger.`)));
 }
 
@@ -125,13 +139,39 @@ const GO = [['Your turn! Take your time.', 'À toi ! Prends ton temps.'], ['I’
 const SICK_EN = ['I feel great', 'I have a little cold', 'I am sick, I need help'];
 const foxEn = fox => `your ${fox.en ?? 'fox'}`;
 
-/** Bulle en anglais, avec la traduction française cachée derrière un petit bouton. */
-function englishBubble() {
+// ---------- Le renard qui parle anglais ----------
+const VOICE = 'foxVoice';
+export const foxVoiceOn = () => device.get(VOICE) !== false;
+export const setFoxVoice = on => device.set(VOICE, !!on);
+/** Ce que le renard dit à voix haute : sans emoji ni « +1 … ». */
+const spoken = text => text.replace(/\+1 .*$/u, '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Le renard parle : sa bouche s'ouvre et se ferme, sa tête bouge, et la voix anglaise lit la phrase.
+ * Lecture automatique seulement si la voix du renard est activée et le son ouvert ; sinon il « parle » en silence.
+ * Un toucher sur 🔊 ou 🐢 lit toujours la phrase.
+ */
+export function talk(pic, text, { slow = false, manual = false, silent = false } = {}) {
+  if (!pic) return;
+  const line = spoken(text), n = line.split(' ').filter(Boolean).length;
+  pic.classList.remove('talking'); void pic.offsetWidth; pic.classList.add('talking');
+  let guess = setTimeout(() => pic.classList.remove('talking'), Math.min(7000, 600 + n * (slow ? 560 : 340)));
+  if (!line || (!manual && (silent || !foxVoiceOn() || isMuted() || !hasVoice('en-GB')))) return;
+  // Voix lue jusqu'au bout : la bouche s'arrête avec elle. Voix interrompue ou absente : la bouche finit son temps prévu.
+  speak(line, 'en-GB', slow, ok => { if (ok) { clearTimeout(guess); pic.classList.remove('talking'); } });
+}
+
+/** Bulle en anglais : 🔊 réécouter, 🐢 lentement, 🇫🇷 traduction cachée. pic : le dessin qui « parle ». */
+function englishBubble(pic = null) {
   const node = h('div', { class: 'bubble', 'aria-live': 'polite' });
-  const say = (en, fr) => {
+  const say = (en, fr, { auto = false } = {}) => {
+    const text = [en[0], en[1] && !/^\+1 /.test(en[1]) ? en[1] : null].filter(Boolean).join(' ');
     const frLine = h('span', { class: 'bubble-fr', hidden: true }, fr.filter(Boolean).join(' '));
     const flag = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Traduire en français', 'aria-expanded': 'false', onclick: () => { frLine.hidden = !frLine.hidden; flag.setAttribute('aria-expanded', String(!frLine.hidden)); } }, '🇫🇷');
-    node.replaceChildren(h('span', { lang: 'en' }, en[0]), en[1] ? h('span', { class: 'bubble-extra', lang: 'en' }, en[1]) : '', flag, frLine);
+    const ear = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Écouter le renard', onclick: () => talk(pic, text, { manual: true }) }, '🔊');
+    const slow = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Écouter le renard lentement', onclick: () => talk(pic, text, { manual: true, slow: true }) }, '🐢');
+    node.replaceChildren(h('span', { lang: 'en' }, en[0]), en[1] ? h('span', { class: 'bubble-extra', lang: 'en' }, en[1]) : '', h('span', { class: 'bubble-tools' }, ear, slow, flag), frLine);
+    if (pic) talk(pic, text, { silent: !auto }); // la bouche bouge aussi quand le renard parle en silence
   };
   return { node, say };
 }
@@ -143,19 +183,20 @@ function englishBubble() {
  */
 export function companion(active = true) {
   const sick = new Set(active ? toHeal(list('attempt')).map(a => a.itemId) : []);
-  const fox = current(), pic = h('div', { class: 'buddy-fox' }), bubble = englishBubble();
+  const fox = current(), pic = h('div', { class: 'buddy-fox' }), bubble = englishBubble(pic);
   const node = h('div', { class: 'buddy' }, pic, bubble.node);
   let row = 0, cured = 0, k = 0;
   const draw = () => pic.replaceChildren(foxSvg(fox, { sick: sickLevel(sick.size), awake: true }));
   const play = cls => { pic.classList.remove('hop', 'tilt', 'heal'); void pic.offsetWidth; pic.classList.add(cls); };
-  const say = (a, b = null) => bubble.say([a[0], b?.[0]], [a[1], b?.[1]]);
+  let auto = false; // avant une question, le renard parle en silence : sa voix ne couvre pas la consigne
+  const say = (a, b = null) => bubble.say([a[0], b?.[0]], [a[1], b?.[1]], { auto });
   draw();
   return {
     node,
     get cured() { return cured; },
     /** Avant chaque question. */
     start(i, n, retry) {
-      k++;
+      k++; auto = false;
       const lvl = sickLevel(sick.size);
       if (i === 0) return say([`Hi! I’m ${foxEn(fox)}. Let’s do this together!`, `Salut ! Je suis ton renard (${fox.name}). On le fait ensemble !`],
         lvl ? [`${SICK_EN[lvl]}. Get a question right after a mistake to make me better.`, `${HEALTH[lvl]}. Réussis une question manquée pour me soigner.`] : null);
@@ -167,7 +208,7 @@ export function companion(active = true) {
     },
     /** Après chaque réponse corrigée (ok vaut null pour une réponse libre). */
     answer(ok, item, food) {
-      k++;
+      k++; auto = true;
       if (ok === null) { play('hop'); return say(['Thank you! Your answer is saved.', 'Merci ! Ta réponse est gardée.']); }
       if (ok) {
         row++;
@@ -197,8 +238,13 @@ function healthCard(fox) {
     : [`${fox.name} va très bien ! Quand tu te trompes, il attrape un petit rhume. Réussis la question plus tard et il guérit.`];
   const help = frenchToggle(fr);
   return h('section', { class: `card health h${hl.level}` }, h('h2', { lang: 'en' }, title), en.map(p => h('p', { lang: 'en' }, p)),
-    h('div', { class: 'row tight' }, help.toggle), help.box,
-    hl.level && !isParent() ? btn('🩺 Soigner mon renard', () => { location.hash = '#/soigner'; }, 'big-btn') : null);
+    h('div', { class: 'row tight' }, help.toggle), help.box);
+}
+
+/** Réglage : le renard lit ses phrases à voix haute (sur ce téléphone). */
+export function voiceToggle() {
+  const box = h('input', { type: 'checkbox', checked: foxVoiceOn(), onchange: () => { setFoxVoice(box.checked); toast(box.checked ? 'Le renard parle à voix haute.' : 'Le renard parle seulement dans sa bulle.'); } });
+  return h('label', { class: 'pick' }, box, h('span', {}, '🦊 Voix du renard', h('small', {}, 'Le renard lit ses phrases en anglais après chaque réponse. Le bouton haut-parleur en haut coupe tous les sons.')));
 }
 
 /** Les règles du jeu, en anglais simple ; le français reste à un toucher. */
@@ -216,12 +262,80 @@ export function rulesCard() {
     'Après 7 jours, le rhume part tout seul.',
     'Tes renards n’ont jamais faim et ne perdent jamais leur nourriture. Il n’y a pas de minuteur : prends ton temps.'];
   const help = frenchToggle(fr);
-  return h('section', { class: 'card' }, h('h2', { lang: 'en' }, '📖 How to play'),
+  return h('section', { class: 'card' }, h('h2', { lang: 'en' }, '📖 All the rules'),
     h('ul', { class: 'list', lang: 'en' }, en.map(x => h('li', {}, x))), h('div', { class: 'row tight' }, help.toggle), help.box);
+}
+
+// ---------- Guide du jeu, pas à pas ----------
+// Une idée par écran, une petite animation qui la montre, et le renard qui la dit en anglais.
+const demoFox = (stage = 1, o = {}) => foxSvg({ ...SPECIES[0], name: SPECIES[0].name, stage, stageName: STAGES[stage].name }, { awake: true, ...o });
+const GUIDE = [
+  { en: 'Answer the questions. Every right answer gives food to your fox.', fr: 'Réponds aux questions. Chaque bonne réponse donne à manger à ton renard.',
+    demo: () => h('div', { class: 'demo demo-food' }, h('div', { class: 'd-fox' }, demoFox(1)), h('div', { class: 'd-rain', 'aria-hidden': 'true' }, FOODS.filter(f => !f.rare).map((f, i) => h('span', { style: `animation-delay:${i * .35}s` }, f.emoji)))) },
+  { en: 'Spell a word right the first time, with no hint: you get honey. Honey counts double!', fr: 'Écris un mot juste du premier coup, sans aide : tu gagnes du miel. Le miel compte double !',
+    demo: () => h('div', { class: 'demo' }, h('div', { class: 'd-fox' }, demoFox(1)), h('p', { class: 'd-big', 'aria-hidden': 'true' }, '🍯 = 🍓 + 🍓')) },
+  { en: 'Food goes into your basket. Tap “Feed” to give your basket to your fox.', fr: 'La nourriture va dans ton panier. Touche « Donner à manger » pour donner ton panier à ton renard.',
+    demo: () => h('div', { class: 'demo demo-feed' }, h('span', { class: 'd-basket', 'aria-hidden': 'true' }, '🧺'), h('span', { class: 'd-arrow', 'aria-hidden': 'true' }, '➜'), h('div', { class: 'd-fox happy-loop' }, demoFox(1)), h('div', { class: 'd-bar' }, h('span', {}))) },
+  { en: `Your fox eats and grows. There are 5 steps. After ${GROWN} pieces of food, your fox is a Star Fox!`, fr: `Ton renard mange et grandit. Il y a 5 étapes. Après ${GROWN} aliments, c’est un Renard étoilé !`,
+    demo: () => h('div', { class: 'demo demo-grow' }, journey({ ...SPECIES[0], stage: 4, food: GROWN })) },
+  { en: 'A mistake gives your fox a little cold. Don’t worry: your fox loses nothing.', fr: 'Une erreur donne un petit rhume à ton renard. Pas d’inquiétude : il ne perd rien.',
+    demo: () => h('div', { class: 'demo' }, h('div', { class: 'd-fox tilt-loop' }, demoFox(2, { sick: 1 })), h('p', { class: 'd-big', 'aria-hidden': 'true' }, '🤧')) },
+  { en: 'To make your fox better, get the missed question right. Tap “Heal my fox” to try again now.', fr: 'Pour soigner ton renard, réussis la question manquée. Touche « Soigner mon renard » pour la refaire tout de suite.',
+    demo: () => { const pic = h('div', { class: 'd-fox' }, demoFox(2, { sick: 2 })), tag = h('p', { class: 'd-big', 'aria-hidden': 'true' }, '🤒 ➜ ✅ ➜ ');
+      const box = h('div', { class: 'demo' }, pic, tag);
+      setTimeout(() => { if (!box.isConnected) return; pic.replaceChildren(demoFox(2)); pic.classList.add('heal'); tag.textContent = '✨ 💚'; }, 1800);
+      return box; } },
+  { en: 'When your fox is a Star Fox, a new baby fox arrives. Collect them all!', fr: 'Quand ton renard est un Renard étoilé, un nouveau renardeau arrive. Collectionne-les tous !',
+    demo: () => h('div', { class: 'demo' }, h('div', { class: 'd-fox' }, demoFox(4)), h('span', { class: 'd-arrow', 'aria-hidden': 'true' }, '➜'), h('div', { class: 'd-fox d-pop' }, foxSvg({ ...SPECIES[1], stage: 0, stageName: STAGES[0].name }, { awake: true }))) },
+];
+export const guideSeen = () => !!device.get('foxGuide');
+
+/** Le guide : étape après étape, avec « Back » et « Next ». onDone est appelé à la fin. */
+export function foxGuide(onDone) {
+  let i = 0;
+  const card = h('section', { class: 'card guide', 'aria-live': 'polite' });
+  const draw = speakNow => {
+    const g = GUIDE[i], help = frenchToggle([g.fr]), demo = g.demo();
+    const talker = demo.querySelector('.d-fox') ?? demo;
+    const back = i ? h('button', { type: 'button', class: 'btn soft', onclick: () => { i--; draw(true); } }, '← Back') : null;
+    const last = i === GUIDE.length - 1;
+    const next = btn(last ? '✅ Let’s play!' : 'Next →', () => { if (last) { device.set('foxGuide', true); onDone?.(); } else { i++; draw(true); } }, last ? 'big-btn' : '');
+    card.replaceChildren(
+      h('h2', { lang: 'en' }, '🎓 How to play'),
+      h('div', { class: 'progress' }, h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(GUIDE.length), 'aria-valuenow': String(i + 1) }, h('div', { class: 'fill', style: `width:${100 * (i + 1) / GUIDE.length}%` })), h('span', { lang: 'en' }, `Step ${i + 1} of ${GUIDE.length}`)),
+      demo,
+      h('p', { class: 'guide-text', lang: 'en' }, g.en),
+      h('div', { class: 'row tight' },
+        h('button', { type: 'button', class: 'chip', onclick: () => talk(talker, g.en, { manual: true }) }, '🔊 Listen'),
+        h('button', { type: 'button', class: 'chip', onclick: () => talk(talker, g.en, { manual: true, slow: true }) }, '🐢 Slow'), help.toggle),
+      help.box,
+      h('div', { class: 'row' }, back, next));
+    talk(talker, g.en, { silent: !speakNow });
+  };
+  draw(false);
+  return card;
+}
+
+/** Ce qu'il faut faire maintenant, dit par le renard lui-même. */
+function coach(cur, b, hl, pic, onFeed) {
+  const bubble = englishBubble(pic);
+  let action = null;
+  if (hl.level && !isParent()) {
+    bubble.say([`I have a cold 🤧. Please help me! Tap “Heal my fox” and get ${hl.n > 1 ? 'the questions' : 'the question'} right.`, 'Every right answer is medicine.'], [`J’ai un rhume. Aide-moi ! Touche « Soigner mon renard » et réussis ${hl.n > 1 ? 'les questions' : 'la question'}.`, 'Chaque bonne réponse est un remède.']);
+    action = [btn('🩺 Soigner mon renard', () => { location.hash = '#/soigner'; }, 'big-btn'),
+      b.total ? btn(`🍽️ Donner à manger à ${cur.name}`, onFeed, 'soft') : null]; // malade, il mange quand même : rien n'est jamais bloqué
+  } else if (b.total && !isParent()) {
+    bubble.say(['I’m hungry! Tap “Feed” to give me your basket. Then I can grow. 😋'], ['J’ai faim ! Touche « Donner à manger » pour me donner ton panier. Comme ça, je grandis.']);
+    action = btn(`🍽️ Donner à manger à ${cur.name}`, onFeed, 'big-btn');
+  } else if (cur.next) {
+    bubble.say([`Answer questions to get food. ${cur.toNext} more and I become a ${STAGE_EN[cur.stage + 1]}!`], [`Réponds à des questions pour gagner à manger. Encore ${plural(cur.toNext, 'aliment', 'aliments')} et je deviens ${cur.next.name} !`]);
+  } else bubble.say(['I’m a Star Fox! 🌟 Keep going: a new baby fox is coming.'], ['Je suis un Renard étoilé ! Continue : un nouveau renardeau va arriver.']);
+  return h('div', { class: 'coach' }, bubble.node, action);
 }
 
 /** La tanière : nourrir, voir grandir, découvrir les renards suivants. */
 export function foxesView(root) {
+  let showGuide = !isParent() && !guideSeen();
   const draw = (news = []) => {
     const h0 = harvest(list('attempt')), fed = fedOf(), b = basket(h0, fed), foxes = village(fedTotal(fed)), cur = foxes.at(-1);
     const nextSp = SPECIES[foxes.length % SPECIES.length];
@@ -229,25 +343,30 @@ export function foxesView(root) {
     add(root,
       h('h1', {}, '🦊 Mes renards'),
       news.length ? h('section', { class: 'card end', 'aria-live': 'polite' }, news.map(n => h('p', { class: 'big-news' }, newsLine(n)))) : null,
-      h('section', { class: 'card fox-now' },
-        h('div', { class: 'fox-stage' }, foxSvg(cur, { sick: health().level })),
-        h('h2', {}, cur.name), h('p', { class: 'tag' }, `Stade ${cur.stage + 1} sur ${STAGES.length} : ${cur.stageName}`),
-        growBar(cur)),
+      showGuide ? foxGuide(() => { showGuide = false; draw(); }) : null,
+      (() => {
+        const pic = h('div', { class: 'fox-stage' }, foxSvg(cur, { sick: health().level, awake: true }));
+        const feedNow = async () => { const n = await feed(); draw(n); const p = root.querySelector('.fox-stage'); p?.classList.add(n.length ? 'evolve' : 'happy');
+          const b2 = englishBubble(p); root.querySelector('.coach')?.replaceChildren(b2.node);
+          n.length ? b2.say([n.some(x => x.kind !== 'grow') ? 'A new baby fox is here! 🎁' : `🎉 Look! I grew up. I’m a ${STAGE_EN[current().stage]} now!`], [n.map(newsLine).join(' ')], { auto: true }) : b2.say(['😋 Yum! That was delicious. Thank you!'], ['Miam ! C’était délicieux. Merci !'], { auto: true }); };
+        return h('section', { class: 'card fox-now' }, pic,
+          h('h2', {}, cur.name), h('p', { class: 'tag' }, `Stade ${cur.stage + 1} sur ${STAGES.length} : ${cur.stageName}`),
+          coach(cur, b, health(), pic, feedNow),
+          growBar(cur),
+          h('h3', { lang: 'en' }, 'My fox’s journey'), journey(cur));
+      })(),
+      showGuide ? null : h('button', { type: 'button', class: 'btn soft', onclick: () => { showGuide = true; draw(); } }, '🎓 How to play, step by step'),
       healthCard(cur),
       h('section', { class: 'card' }, h('h2', {}, '🧺 Mon panier'),
         h('p', {}, b.total ? foods(b.by) : 'Ton panier est vide. Réponds juste à des questions pour récolter de la nourriture.'),
         isParent() ? h('p', { class: 'info' }, 'Sur le téléphone du parent, on regarde seulement. C’est l’élève qui donne à manger aux renards.')
-          : b.total ? btn(`🍽️ Donner le panier à ${cur.name}`, async () => {
-            const n = await feed();
-            draw(n);
-            root.querySelector('.fox-stage')?.classList.add('happy');
-            toast(n.length ? 'Bravo, ton renard a grandi !' : `${cur.name} a bien mangé. Merci !`);
-          }, 'big-btn') : null),
+          : b.total ? h('p', { class: 'hint' }, `Pour donner ton panier, touche « Donner à manger à ${cur.name} » sous ton renard.`) : null),
       foxes.length > 1 ? h('section', { class: 'card' }, h('h2', {}, '🏡 Ma tanière'),
         h('div', { class: 'den' }, foxes.slice(0, -1).map(f => h('figure', {}, foxSvg(f), h('figcaption', {}, f.name))))) : null,
       h('section', { class: 'card' }, h('h2', {}, '🔒 Le prochain renard'),
         h('div', { class: 'den' }, h('figure', {}, foxSvg({ ...nextSp, stage: 0 }, { locked: true }), h('figcaption', {}, `Quand ${cur.name} sera un Renard étoilé, un nouveau renard arrivera : ${nextSp.name}.`)))),
-      rulesCard());
+      rulesCard(),
+      voiceToggle());
     scrollTo(0, 0);
   };
   draw();

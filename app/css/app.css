@@ -280,3 +280,41 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .chip.tiny { min-height: 0; padding: .1rem .45rem; margin-left: .4rem; font-size: .85rem; vertical-align: middle; }
 .bubble-fr { display: block; margin-top: .3rem; font-weight: 400; font-style: italic; color: var(--gris); }
 .harvest .bubble::before { display: none; }
+/* Renard qui parle : la bouche s'ouvre et se ferme, la tête bouge doucement. */
+.fox .mouth-open { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.talking .fox .mouth-open { animation: talk .24s ease-in-out infinite alternate; }
+.talking .fox .smile { opacity: 0; }
+.talking > .fox, .talking .j-fox .fox { animation: nod .7s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes talk { from { opacity: .2; transform: scaleY(.25); } to { opacity: 1; transform: scaleY(1); } }
+@keyframes nod { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(-2px); } }
+.bubble-tools { display: inline-flex; gap: .25rem; margin-left: .3rem; vertical-align: middle; }
+.coach { display: grid; gap: .6rem; margin: .6rem 0; text-align: left; }
+.coach .bubble::before { left: 50%; top: -9px; margin: 0 0 0 -7px; transform: rotate(135deg); }
+/* Chemin du renard : 5 stades. */
+.journey { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; padding: 0; margin: .4rem 0 0; }
+.journey li { display: grid; justify-items: center; gap: .15rem; padding: .25rem 0; border-radius: 12px; }
+.journey li.now { background: var(--doux); outline: 2px solid var(--primaire); }
+.journey li.later .fox { opacity: .45; filter: grayscale(.6); }
+.journey .j-fox { width: 100%; max-width: 62px; }
+.journey small { font-size: .8rem; }
+/* Guide du jeu */
+.guide .demo { position: relative; display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 150px; margin: .4rem 0; }
+.guide .d-fox { width: 120px; transform-origin: 50% 90%; }
+.guide .d-big { font-size: 2rem; margin: 0; }
+.guide .guide-text { font-size: 1.25rem; font-weight: 700; }
+.guide .d-rain { position: absolute; inset: 0; pointer-events: none; }
+.guide .d-rain span { position: absolute; top: 0; left: 50%; font-size: 1.8rem; opacity: 0; animation: rain 2.6s ease-in infinite; }
+.guide .d-rain span:nth-child(odd) { margin-left: -70px; } .guide .d-rain span:nth-child(even) { margin-left: 45px; }
+@keyframes rain { 0% { opacity: 0; transform: translateY(-10px); } 15% { opacity: 1; } 70% { opacity: 1; transform: translateY(90px) scale(.8); } 100% { opacity: 0; transform: translateY(100px) scale(.4); } }
+.guide .d-basket { font-size: 2.6rem; animation: hop 1.2s ease infinite; }
+.guide .d-arrow { font-size: 1.8rem; color: var(--primaire); }
+.guide .happy-loop { animation: hop 1.2s ease .6s infinite; }
+.guide .tilt-loop { animation: tilt 2.2s ease infinite; }
+.guide .d-bar { position: absolute; bottom: 0; left: 15%; right: 15%; height: 10px; border-radius: 6px; background: var(--trait); overflow: hidden; }
+.guide .d-bar span { display: block; height: 100%; width: 20%; background: var(--primaire); animation: fillup 2.4s ease infinite; }
+@keyframes fillup { from { width: 20%; } to { width: 70%; } }
+.guide .demo-grow { display: block; }
+.guide .demo-grow .journey li { animation: pop .5s both; }
+.guide .demo-grow .journey li:nth-child(2) { animation-delay: .3s; } .guide .demo-grow .journey li:nth-child(3) { animation-delay: .6s; } .guide .demo-grow .journey li:nth-child(4) { animation-delay: .9s; } .guide .demo-grow .journey li:nth-child(5) { animation-delay: 1.2s; }
+.guide .d-pop { animation: evolve 1.6s ease .4s both; }
+.guide .heal { animation: heal 1.2s ease; }
