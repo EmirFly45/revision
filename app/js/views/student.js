@@ -2,6 +2,7 @@ import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate } from '../co
 import { list, get, save, remove, uid, device } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
 import { ENGLISH1 } from '../content/english1.js';
+import { COURS } from '../content/vocab-cours.js';
 import { subject, SUBJECTS } from '../content/subjects.js';
 import { fullLesson, pairOf } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
@@ -15,13 +16,13 @@ import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
 import { foxCard, harvestNote } from './foxes.js';
 import { weekStrip, seriesSection } from './days.js';
-import { wordsCard, lessonWords, wordsToDo } from './words.js';
+import { wordsCard, lessonWords, wordsToDo, spellingCard } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
 
 export const showExamples = () => get('reglages')?.examples !== false;
-export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...ENGLISH1, ...(showExamples() ? EXAMPLES : [])];
+export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...ENGLISH1, ...COURS, ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
 /** Sur le téléphone du parent, on essaie les exercices : rien n'entre dans les résultats de l'élève. */
@@ -69,6 +70,7 @@ export function home(root) {
     weekStrip(),
     plan.length ? h('h2', {}, 'Le détail') : null,
     wordsCard(),
+    spellingCard(),
     ...plan.map(l => lessonCard(l, { withPlan: true })),
     prep.length ? h('section', { class: 'prep' }, h('h2', {}, '🧭 Préparer le prochain cours'), h('p', {}, 'Ici, tu découvres une feuille avant de la faire en classe. Ce n’est pas une révision.'), prep.slice(0, 3).map(l => lessonCard(l))) : null,
     pending ? h('p', { class: 'info' }, `${plural(pending, 'document attend', 'documents attendent')} une relecture. Tu les trouves dans « Cours ».`) : null);

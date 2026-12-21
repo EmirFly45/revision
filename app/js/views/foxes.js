@@ -203,13 +203,13 @@ function healthCard(fox) {
 
 /** Les règles du jeu, en anglais simple ; le français reste à un toucher. */
 export function rulesCard() {
-  const en = [...FOODS.map(f => `${f.emoji} You get one ${f.en} for each right answer in ${f.enFrom}.`),
+  const en = [...FOODS.map(f => f.rare ? `${f.emoji} Spell a word right the first time, with no hint: you get a ${f.en}. It counts double!` : `${f.emoji} You get one ${f.en} for each right answer in ${f.enFrom}.`),
     '🍽️ Give your basket to your fox. Your fox eats and grows.',
     `🌟 After ${GROWN} pieces of food, your fox becomes a Star Fox. Then a new baby fox arrives!`,
     '🤧 A mistake gives your fox a little cold. Get the question right later: your fox gets better.',
     '🩺 After 7 days, the cold goes away on its own.',
     '💛 Your foxes are never hungry and never lose their food. There is no timer. Take your time!'];
-  const fr = [...FOODS.map(f => `${f.emoji} ${f.art} ${f.one} pour chaque bonne réponse dans ${f.from}.`),
+  const fr = [...FOODS.map(f => f.rare ? `${f.emoji} Un ${f.one} quand tu écris un mot juste du premier coup, sans aide. Il compte double !` : `${f.emoji} ${f.art} ${f.one} pour chaque bonne réponse dans ${f.from}.`),
     'Donne ton panier à ton renard : il mange et il grandit.',
     `Après ${GROWN} aliments, il devient un Renard étoilé. Puis un nouveau renardeau arrive !`,
     'Une erreur donne un petit rhume à ton renard. Réussis la question plus tard : il guérit.',

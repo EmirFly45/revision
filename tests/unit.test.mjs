@@ -11,6 +11,8 @@ import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js
 import { allTexts } from '../tools/voix.mjs';
 import { noteOf, seriesNotes, bulletin, generalMean } from '../app/js/core/score.js';
 import { autoSyll } from '../app/js/learn/syllables.js';
+import { COURS as VOCAB_COURS, ALL_ENTRIES, twins } from '../app/js/content/vocab-cours.js';
+import { spellable, spellingWords, spellingItem, spellLevels, pieces } from '../app/js/learn/spelling.js';
 import { compare } from '../app/js/learn/oral.js';
 import { isNoise } from '../app/js/learn/generator.js';
 import { inEnglish, frenchHelp, meaningOf } from '../app/js/learn/english.js';
@@ -323,7 +325,7 @@ test('le numéro de version du mode hors ligne est à jour', async () => {
 });
 
 // ---------- Univers des renards ----------
-import { harvest, basket, village, changes, stageOf, GROWN, FOODS } from '../app/js/core/foxes.js';
+import { harvest, basket, village, changes, stageOf, GROWN, FOODS, fedTotal } from '../app/js/core/foxes.js';
 test('renards : une bonne réponse = un aliment de la bonne sorte, les erreurs ne retirent rien', () => {
   const at = Date.now();
   const h = harvest([
@@ -332,11 +334,11 @@ test('renards : une bonne réponse = un aliment de la bonne sorte, les erreurs n
     { correct: true, format: 'qcm', itemId: 'g1', notion: 'Le pluriel', at }, { correct: false, format: 'qcm', itemId: 'g2', at },
     { correct: true, retry: true, format: 'qcm', itemId: 'g2', at }, { correct: true, format: 'qcm', itemId: 'g3', at: at - 30 * DAY },
   ]);
-  assert.deepEqual(h.by, { vocabulaire: 1, ecoute: 1, ecrire: 1, phrases: 1, grammaire: 3 });
+  assert.deepEqual(h.by, { vocabulaire: 1, ecoute: 1, ecrire: 1, phrases: 1, miel: 0, grammaire: 3 });
   assert.equal(h.total, 7); assert.equal(h.week, 6); assert.equal(h.today, 6);
   assert.equal(basket(h, { grammaire: 2 }).total, 5);
   assert.equal(basket(h, { grammaire: 99 }).by.grammaire, 0, 'jamais négatif');
-  assert.equal(FOODS.length, 5);
+  assert.equal(FOODS.length, 6);
 });
 test('renards : les stades montent, un renard étoilé laisse venir un nouveau renardeau', () => {
   assert.equal(stageOf(0).stageName, 'Renardeau endormi');
@@ -386,4 +388,46 @@ test('consignes des exercices : une version anglaise simple et une aide françai
     assert.ok(!/[«»éèàêç]/.test(en), en);
     assert.deepEqual(lintText(fr), [], fr);
   }
+});
+
+test('vocabulaire du cours : toutes les entrées, les coquilles signalées corrigées, pas de magasin de fleurs', () => {
+  assert.ok(ALL_ENTRIES.length >= 430, 'les 5 fiches sont là');
+  const words = ALL_ENTRIES.map(v => v.word.toLowerCase());
+  for (const bad of ['trouses', 'firman', 'painteur', 'mousse', 'flip-flaps']) assert.ok(!words.some(w => w.includes(bad)), bad);
+  for (const good of ['trousers', 'the fireman', 'the painter', 'a mouse', 'the flip-flops']) assert.ok(words.includes(good), good);
+  assert.ok(!words.some(w => w.includes('flower shop')));
+  assert.ok(!ALL_ENTRIES.some(v => /une livre|un style\b/.test(v.fr)));
+  // Les mots du professeur restent tels qu'ils sont donnés (choix du parent).
+  assert.ok(words.includes('the garageman') && words.includes('i dress up'));
+  for (const l of VOCAB_COURS) {
+    assert.ok(l.id.startsWith('en1-cours-') && l.book && l.vocab.length >= 5, l.title);
+    assert.equal(new Set(l.items.map(i => i.id)).size, l.items.length, 'pas de question en double : ' + l.title);
+    for (const it of l.items) {
+      assert.deepEqual(lintItem(it), [], it.q);
+      assert.ok(inEnglish(it), 'consigne anglaise : ' + it.q);
+      if (it.type === 'qcm') {
+        assert.equal(it.choices.length, 3);
+        const opts = it.choices.map(c => ALL_ENTRIES.find(v => v.word === c || v.fr === c)).filter(Boolean);
+        for (const a of opts) for (const b of opts) if (a !== b && it.answer !== undefined) assert.ok(!(twins(a, b) && [a.word, a.fr].includes(it.answer)), 'pas de piège de sens proche : ' + it.q);
+      }
+    }
+  }
+});
+
+test('orthographe : mots simples, syllabes puis lettres, miel seulement sans aide', () => {
+  assert.ok(spellable({ word: 'a rabbit' }) && !spellable({ word: 'close your books' }) && !spellable({ word: 'the shoe(s)' }));
+  const v = { word: 'a rabbit', fr: 'un lapin', key: 'a rabbit', lessonId: 'x' };
+  assert.deepEqual(pieces(v, 0).parts, ['rab', 'bit']);
+  assert.deepEqual(pieces(v, 1).parts, [...'rabbit']);
+  assert.equal(pieces(v, 0).prefix, 'a ');
+  const it = spellingItem(v, []);
+  assert.equal(it.id, 'ortho:a rabbit'); assert.equal(it.type, 'spell'); assert.ok(it.ortho && inEnglish(it));
+  const at = Date.now();
+  const lv = spellLevels([{ itemId: 'ortho:a rabbit', correct: true, at: at - 2 * DAY }, { itemId: 'ortho:a rabbit', correct: false, wrote: 'a rabit', at }]);
+  assert.equal(lv.get('a rabbit').missed, true); assert.equal(lv.get('a rabbit').wrote, 'a rabit');
+  const pool = wordsOf(VOCAB_COURS), picked = spellingWords(pool, []);
+  assert.equal(picked.length, 5); assert.ok(picked.every(spellable));
+  const h = harvest([{ correct: true, format: 'spell', itemId: 'ortho:a', rare: true, at }, { correct: true, format: 'spell', itemId: 'ortho:b', at }]);
+  assert.equal(h.by.miel, 1); assert.equal(h.by.ecrire, 1);
+  assert.equal(fedTotal({ miel: 1, ecrire: 1 }), 3, 'le miel compte double');
 });

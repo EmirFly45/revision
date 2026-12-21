@@ -6,6 +6,8 @@ import { endNote } from './notes.js';
 import { harvestNote } from './foxes.js';
 import { fromBook } from '../learn/plan.js';
 import { wordsOf, todayWords, moreWords, summary, wordSeries } from '../learn/words.js';
+import { spellingWords, spellingItem, spellingSummary, spellLevels, spellable, ID as ORTHO } from '../learn/spelling.js';
+import { dayKey } from '../learn/plan.js';
 import { listenMini, isMuted, hasVoice } from '../learn/voice.js';
 import { lessons, stat, PARENT_NOTE } from './student.js';
 
@@ -57,6 +59,60 @@ export function wordsView(root) {
 export function lessonWords(root, l, nextBtn) {
   const mine = wordsOf([{ ...l, example: false }]);
   trainWords(root, moreWords(mine, list('attempt')), mine, () => nextBtn);
+}
+
+// ---------- Orthographe : « Spell it! » ----------
+const spelledToday = attempts => attempts.filter(a => a.itemId?.startsWith(ORTHO) && !a.retry && dayKey(a.at) === dayKey()).length;
+
+/** Carte de l'accueil : 5 mots à écrire par jour, sans chrono. */
+export function spellingCard() {
+  const words = bookWords().filter(spellable), attempts = list('attempt');
+  if (words.length < 3) return null;
+  const done = spelledToday(attempts), rare = attempts.filter(a => a.rare).length;
+  return h('article', { class: 'card lesson' }, h('h2', {}, '✍️ Spell it! J’écris mes mots'),
+    h('p', {}, done >= 5 ? 'Tes 5 mots du jour sont écrits. Bravo !' : `Aujourd’hui : ${5 - done} mot${5 - done > 1 ? 's' : ''} à écrire, sans chrono.`),
+    h('p', { class: 'hint' }, '🍯 Un mot écrit du premier coup, sans aide, donne un pot de miel : il compte double pour ton renard.' + (rare ? ` Tu en as déjà gagné ${rare}.` : '')),
+    btn(done >= 5 ? 'Encore quelques mots' : 'Écrire mes mots', () => { location.hash = '#/orthographe'; }, done >= 5 ? 'soft' : ''));
+}
+
+export function spellingView(root) {
+  const trying = device.get('role') === 'parent', words = bookWords(), attempts = list('attempt'), sessionId = uid();
+  add(root, h('h1', {}, '✍️ Spell it!'));
+  const picked = spellingWords(words, attempts);
+  if (!picked.length) return add(root, h('p', { class: 'info' }, 'Il n’y a pas encore de mots à écrire.'));
+  if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
+  add(root, h('p', { class: 'lead', lang: 'en' }, 'Look, listen, then spell the word. There is no timer.'));
+  const box = h('div', {}); add(root, box);
+  runSeries(box, picked.map(v => spellingItem(v, attempts)), {
+    english: true, vocab: words, reward: !trying,
+    onAnswer: ({ item, correct, retry, hinted, wrote, rare }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: 'spell', correct, retry, hinted, wrote, rare, level: item.level, mode: 'revision', sessionId }),
+    onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '✍️'), h('h2', {}, 'Bravo, tu as écrit tes mots !'), endNote(end, sessionId), harvestNote(end.gained, end.cured),
+      h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), btn('Retour à l’accueil', () => { location.hash = '#/'; }))),
+  });
+}
+
+/** Lettres souvent mal placées : on compare chaque mot écrit faux avec le bon mot, lettre par lettre. */
+export function hardLetters(attempts) {
+  const count = new Map();
+  for (const a of attempts.filter(a => a.itemId?.startsWith(ORTHO) && !a.correct && a.wrote)) {
+    const good = a.itemId.slice(ORTHO.length).replace(/^(?:an?|the|to|my)\s+/, ''), got = a.wrote.toLowerCase().replace(/^(?:an?|the|to|my)\s+/, '');
+    for (let i = 0; i < good.length; i++) if (got[i] !== good[i]) { const k = good.slice(Math.max(0, i - 1), i + 1); count.set(k, (count.get(k) ?? 0) + 1); break; }
+  }
+  return [...count].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k]) => k);
+}
+
+export function parentSpelling() {
+  const words = bookWords(), attempts = list('attempt'), s = spellingSummary(words, attempts);
+  if (!s.total) return null;
+  const lv = spellLevels(attempts), themes = new Map();
+  for (const v of words.filter(v => lv.has(v.key))) { const t = themes.get(v.lessonTitle) ?? { sure: 0, seen: 0 }; t.seen++; if (lv.get(v.key).box >= 2) t.sure++; themes.set(v.lessonTitle, t); }
+  const hard = hardLetters(attempts);
+  return h('section', { class: 'view' }, h('h2', {}, 'Orthographe anglaise'),
+    h('div', { class: 'tiles-stat' }, stat('Mots bien écrits', s.sure.length), stat('Mots en cours', s.learning.length), stat('Mots à retravailler', s.missed.length), stat('Pots de miel', s.rare)),
+    h('p', { class: 'hint' }, `${s.total} mots écrits en tout, dont ${s.hints} avec une aide. Un mot est bien écrit après deux réussites sur deux jours différents.`),
+    hard.length ? h('p', {}, 'Lettres qui posent souvent problème : ', h('strong', { lang: 'en' }, hard.join(', ')), '.') : null,
+    accordion('Voir par thème', h('ul', { class: 'list' }, [...themes].map(([t, x]) => h('li', {}, `${t} : ${x.sure} sur ${x.seen} mots bien écrits`))), { emoji: '📚' }),
+    s.missed.length ? accordion('Voir les mots à retravailler', h('ul', { class: 'words' }, s.missed.map(v => h('li', {}, listenMini(v.word, 'en-GB'), h('span', {}, h('strong', { lang: 'en' }, v.word), h('small', {}, v.wrote ? `${v.fr} · écrit « ${v.wrote} »` : v.fr))))), { emoji: '🔁' }) : null);
 }
 
 /** Résumé du tableau de bord. */

@@ -7,6 +7,7 @@ import { fullLesson } from '../learn/generator.js';
 import { fromBook } from '../learn/plan.js';
 import { runSeries } from '../learn/exercises.js';
 import { wordsOf, wordSeries } from '../learn/words.js';
+import { spellingItem, ID as ORTHO } from '../learn/spelling.js';
 import { isMuted, hasVoice } from '../learn/voice.js';
 import { lessons, PARENT_NOTE } from './student.js';
 import { endNote } from './notes.js';
@@ -24,6 +25,7 @@ export function healItems(attempts = list('attempt')) {
   }
   const words = wordsOf(lessons().filter(fromBook)), missedWords = words.filter(v => ids.has('mot:' + v.key));
   if (missedWords.length) for (const it of wordSeries(missedWords, words, attempts, { audio: !isMuted() && hasVoice('en-GB') })) if (!found.has(it.id)) found.set(it.id, { item: { ...it, intro: null }, lesson: null, words });
+  for (const v of words.filter(v => ids.has(ORTHO + v.key))) found.set(ORTHO + v.key, { item: { ...spellingItem(v, attempts), noRare: true }, lesson: null, words });
   return sick.map(a => found.get(a.itemId)).filter(Boolean);
 }
 
@@ -37,11 +39,11 @@ export function healView(root) {
   const box = h('div', {}), meta = new Map(picked.map(p => [p.item.id, p])), vocab = picked.flatMap(p => p.words ?? (p.lesson?.subject === 'en' ? p.lesson.vocab ?? [] : []));
   add(root, box);
   runSeries(box, picked.map(p => p.item), {
-    english: item => item.id.startsWith('mot:') || meta.get(item.id)?.lesson?.subject === 'en', vocab, reward: !trying,
-    onAnswer: ({ item, correct, retry }) => {
+    english: item => item.id.startsWith('mot:') || item.id.startsWith(ORTHO) || meta.get(item.id)?.lesson?.subject === 'en', vocab, reward: !trying,
+    onAnswer: ({ item, correct, retry, hinted, wrote }) => {
       if (trying) return;
       const l = meta.get(item.id)?.lesson;
-      save('attempt', uid(), { at: Date.now(), subject: l?.subject ?? 'en', lessonId: l?.id ?? item.lessonId, lessonTitle: l?.title ?? item.lessonTitle, notion: item.notion, itemId: item.id, format: item.audio ? 'ecoute' : item.type, correct, retry, mode: 'revision', sessionId });
+      save('attempt', uid(), { at: Date.now(), subject: l?.subject ?? 'en', lessonId: l?.id ?? item.lessonId, lessonTitle: l?.title ?? item.lessonTitle, notion: item.notion, itemId: item.id, format: item.audio ? 'ecoute' : item.type, correct, retry, ...(item.ortho && { hinted, wrote }), mode: 'revision', sessionId });
     },
     onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🩺'), h('h2', {}, 'Les soins sont terminés !'),
       endNote(end, sessionId), harvestNote(end.gained, end.cured), btn('Retour à l’accueil', () => { location.hash = '#/'; }))),

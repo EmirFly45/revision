@@ -68,15 +68,17 @@ const FORMATS = {
 
   // Écrire un mot anglais avec ses lettres ou ses syllabes : pas de clavier, donc pas de faute de frappe.
   spell(it, done) {
-    let bank = shuffle(it.parts.map(w => ({ w })), it.id);
+    let bank = shuffle(it.parts.map(w => ({ w })), it.id + (it.seed ?? ''));
     if (bank.every((p, i) => p.w === it.parts[i])) bank = [...bank.slice(1), bank[0]];
-    return arrange({ bank, total: it.parts.length, lang: 'en', label: tip(it, 'word'), checkLabel: tip(it, 'checkWord'), allPlaced: it.en ? LABELS.allPlaced[1] : null, lead: it.prefix && h('strong', {}, it.prefix.trim()),
+    let hinted = false;
+    const board = arrange({ bank, total: it.parts.length, lang: 'en', label: tip(it, 'word'), checkLabel: tip(it, 'checkWord'), allPlaced: it.en ? LABELS.allPlaced[1] : null, lead: it.prefix && h('strong', {}, it.prefix.trim()),
       hint: tip(it, 'spell'),
       check: got => {
         const ok = got.join(it.glue) === it.parts.join(it.glue);
-        done(ok, { mine: [it.prefix + got.join(it.glue)], good: [it.answer] });
+        done(ok, { mine: [it.prefix + got.join(it.glue)], good: [it.answer], hinted });
         return { ok, places: got.map((w, i) => w === it.parts[i]) };
       } });
+    return it.ortho ? h('div', {}, spellHelp(it, () => { hinted = true; }), board) : board;
   },
 
   match(it, done) {
@@ -129,6 +131,30 @@ const FORMATS = {
     return root;
   },
 };
+
+/**
+ * Aides de l'orthographe : écouter le mot (normal ou lent), puis, à la demande, le nombre de syllabes,
+ * la première lettre, ou le mot montré 3 secondes (« je regarde, je cache, j'écris »). Une aide ne retire rien ;
+ * elle change seulement la récompense : la friandise rare est pour un mot écrit sans aide.
+ */
+function spellHelp(it, used) {
+  const en = !!it.en, out = h('p', { class: 'hint spell-hint', 'aria-live': 'polite' });
+  const base = it.answer.slice(it.prefix.length);
+  const give = (b, text) => { used(); b.disabled = true; out.textContent = text; };
+  const n = it.syllables.length, dots = it.syllables.map(() => '●').join(' ');
+  const syl = h('button', { type: 'button', class: 'chip', onclick: () => give(syl, en ? `🎵 ${n} ${n > 1 ? 'syllables' : 'syllable'}: ${dots}` : `🎵 ${n} syllabe${n > 1 ? 's' : ''} : ${dots}`) }, en ? '🎵 Syllables' : '🎵 Syllabes');
+  const first = h('button', { type: 'button', class: 'chip', onclick: () => give(first, en ? `🔤 It starts with “${base[0]}”.` : `🔤 Il commence par « ${base[0]} ».`) }, en ? '🔤 First letter' : '🔤 Première lettre');
+  const look = h('button', { type: 'button', class: 'chip', onclick: () => {
+    give(look, ''); const w = h('strong', { class: 'peek', lang: 'en' }, it.answer); out.replaceChildren(w);
+    setTimeout(() => { w.textContent = en ? '🙈 Now spell it!' : '🙈 À toi de l’écrire !'; }, 3000);
+  } }, en ? '👀 Look (3 s)' : '👀 Regarder (3 s)');
+  return h('div', { class: 'spell-help' },
+    h('div', { class: 'row tight' },
+      h('button', { type: 'button', class: 'btn hear', onclick: () => speak(it.hear, 'en-GB'), 'aria-label': 'Écouter le mot anglais' }, en ? '🔊 Listen' : '🔊 Écouter le mot'),
+      h('button', { type: 'button', class: 'chip', onclick: () => speak(it.hear, 'en-GB', true), 'aria-label': 'Écouter le mot lentement' }, en ? '🐢 Slow' : '🐢 Lentement')),
+    h('p', { class: 'hint', lang: en ? 'en' : null }, en ? 'Need help? Hints are free. No hint = a rare treat 🍯' : 'Besoin d’aide ? Les aides sont gratuites. Sans aide = une friandise rare 🍯'),
+    h('div', { class: 'row tight' }, syl, first, look), out);
+}
 
 /**
  * Remettre des étiquettes dans l'ordre, au doigt : on glisse une étiquette dans une case de la ligne,
@@ -277,10 +303,10 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       if (ok === null) onFree?.({ item, answer });
       else {
         if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true }); }
-        onAnswer({ item, correct: ok, retry });
+        onAnswer({ item, correct: ok, retry, hinted: !!answer?.hinted, wrote: answer?.mine?.[0], rare: !!(item.ortho && !item.noRare && ok && !retry && !answer?.hinted) });
       }
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
-      const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion }) : null;
+      const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion, rare: !!(item.ortho && !item.noRare && !retry && !answer?.hinted) }) : null;
       if (food) gained.push(food);
       buddy.answer(ok, item, food);
       feedback.replaceChildren(buddy.node, h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },

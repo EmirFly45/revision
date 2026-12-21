@@ -3,6 +3,7 @@
 import { fullLesson, shuffle, ENGLISH } from './generator.js';
 import { dayKey } from './plan.js';
 import { DAY } from '../core/score.js';
+import { twins } from '../content/vocab-cours.js';
 
 export const SERIES = 8, FRESH = 4, KNOWN = 3; // mots par série, nouveaux mots par jour, niveau à partir duquel un mot est bien connu
 const WAIT = [0, 1, 3, 7, 14, 30]; // jours avant le rappel suivant, selon le niveau
@@ -74,7 +75,7 @@ export function spellParts(v) {
 
 export function question(v, kind, pool, seed) {
   const why = `« ${v.word} » veut dire « ${v.fr} ».`;
-  const ok = x => x.key !== v.key && x.fr !== v.fr && !(v.twin && x.twin === v.twin);
+  const ok = x => x.key !== v.key && !twins(x, v); // ni le même sens, ni le même mot avec un autre article
   const near = shuffle(pool.filter(x => ok(x) && x.lessonId === v.lessonId), v.key + seed), far = shuffle(pool.filter(x => ok(x) && x.lessonId !== v.lessonId), v.key + seed);
   const choices = f => shuffle([v, ...[...near, ...far].slice(0, 2)].map(f), v.key + kind + seed);
   const base = { id: ID + v.key, lang: 'en', notion: 'Vocabulaire de la leçon', why, sentence: v.word, pic: v.emoji, lessonId: v.lessonId, lessonTitle: v.lessonTitle };

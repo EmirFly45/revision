@@ -3,7 +3,7 @@ import { list, get, remove } from '../core/store.js';
 import { SUBJECTS } from '../content/subjects.js';
 import { totals, counted, evolution, weekly, byLesson, toReview, DAY } from '../core/score.js';
 import { badge, stat } from './student.js';
-import { parentWords } from './words.js';
+import { parentWords, parentSpelling } from './words.js';
 import { notesSection } from './notes.js';
 import { parentFoxes } from './foxes.js';
 import { seriesSection } from './days.js';
@@ -34,7 +34,7 @@ export function dashboard(root) {
     if (mine.length) { const ev = evolution(mine); add(root, h('section', { class: 'card' }, h('div', { class: 'row tight' }, badge(sub.id), trend(ev)), h('p', {}, explain(ev)))); }
   }
 
-  add(root, notesSection(true), parentWords(), seriesSection({ parent: true }), parentFoxes());
+  add(root, notesSection(true), parentWords(), parentSpelling(), seriesSection({ parent: true }), parentFoxes());
 
   const weak = toReview(attempts.filter(a => a.subject !== 'en' || !a.lessonId.startsWith('lecon-'))); // en anglais, seulement le livre
   add(root, h('h2', {}, 'Points à revoir'), weak.length ? h('ul', { class: 'list' }, weak.slice(0, 8).map(n => h('li', {}, badge(n.subject), h('strong', {}, n.notion), h('span', {}, `${plural(n.correct, 'réponse correcte', 'réponses correctes')} sur les ${n.total} dernières. Leçon : ${n.lessonTitle}.`))))

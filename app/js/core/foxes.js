@@ -9,9 +9,11 @@ export const FOODS = [
   { skill: 'ecoute', emoji: '🍎', art: 'Une', one: 'pomme', many: 'pommes', from: 'les mots écoutés', en: 'apple', enFrom: 'listening' },
   { skill: 'ecrire', emoji: '🍓', art: 'Une', one: 'fraise', many: 'fraises', from: 'les mots écrits', en: 'strawberry', enFrom: 'spelling' },
   { skill: 'phrases', emoji: '🐟', art: 'Un', one: 'poisson', many: 'poissons', from: 'les phrases remises en ordre', en: 'fish', enFrom: 'putting sentences in order' },
+  // Friandise rare : un mot écrit du premier coup, sans aide. Elle compte double pour grandir.
+  { skill: 'miel', emoji: '🍯', art: 'Un', one: 'pot de miel', many: 'pots de miel', from: 'l’orthographe réussie du premier coup, sans aide', en: 'honey jar', enFrom: 'spelling with no hint', worth: 2, rare: true },
   { skill: 'grammaire', emoji: '🍪', art: 'Un', one: 'biscuit', many: 'biscuits', from: 'la grammaire et les règles', en: 'cookie', enFrom: 'grammar and rules' },
 ];
-export const foodOf = a => FOODS.find(f => f.skill === skillOf(a)) ?? FOODS[4];
+export const foodOf = a => a.rare ? FOODS.find(f => f.rare) : FOODS.find(f => f.skill === skillOf(a)) ?? FOODS.find(f => f.skill === 'grammaire');
 
 /** Les stades d'un renard, avec la nourriture totale qu'il lui faut pour les atteindre. */
 export const STAGES = [
@@ -52,7 +54,7 @@ export function basket(h, fed = {}) {
   const by = Object.fromEntries(FOODS.map(f => [f.skill, Math.max(0, h.by[f.skill] - (fed[f.skill] ?? 0))]));
   return { by, total: Object.values(by).reduce((x, y) => x + y, 0) };
 }
-export const fedTotal = fed => FOODS.reduce((n, f) => n + (fed?.[f.skill] ?? 0), 0);
+export const fedTotal = fed => FOODS.reduce((n, f) => n + (fed?.[f.skill] ?? 0) * (f.worth ?? 1), 0);
 
 export function stageOf(food) {
   let stage = 0;

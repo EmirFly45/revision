@@ -43,6 +43,7 @@ const PATTERNS = [
   [/^Comment dit-on « (.+) », la langue, en anglais \?$/, t => `What is “${t}” in English? Choose the language.`, 'What is this in English? Choose the language.'],
   [/^Comment dit-on « (.+) » en anglais \?$/, t => `How do you say “${t}” in English?`, 'How do you say this in English?'],
   [/^Écris « (.+) » en anglais, morceau par morceau\.$/, t => `Write “${t}” in English.`, 'Write this in English.'],
+  [/^Dans quel magasin achète-t-on « (.+) » \?$/, t => `Where can you buy “${t}”?`, 'Where can you buy this?'],
   [/^Quelle adresse correspond à « (.+) » \?$/, t => `Which address is “${t}”?`],
   [/^Quel est le pluriel du mot « (.+) » en anglais \?$/, t => `What is the plural of “${t}”?`],
 ];
