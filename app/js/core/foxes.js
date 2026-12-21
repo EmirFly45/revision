@@ -26,11 +26,11 @@ export const GROWN = STAGES.at(-1).need;
 /** Les renards à découvrir, dans l'ordre. */
 export const SPECIES = [
   { id: 'roux', name: 'Renard roux', fur: '#d9662b', light: '#ffffff', ears: 1 },
-  { id: 'polaire', name: 'Renard polaire', fur: '#f4f7fa', light: '#ffffff', ears: .85 },
-  { id: 'fennec', name: 'Fennec', fur: '#e9c27f', light: '#fff6e6', ears: 1.6 },
-  { id: 'gris', name: 'Renard gris', fur: '#8b939c', light: '#f1f1f1', ears: 1 },
-  { id: 'argente', name: 'Renard argenté', fur: '#3f4650', light: '#dfe4ea', ears: 1 },
-  { id: 'corsac', name: 'Renard corsac', fur: '#c7a06b', light: '#fbf1e1', ears: 1.1 },
+  { id: 'polaire', name: 'Renard polaire', fur: '#f4f7fa', light: '#ffffff', ears: .8, paw: '#c9d3dc' },
+  { id: 'fennec', name: 'Fennec', fur: '#e9c27f', light: '#fff6e6', ears: 1.55, paw: '#c79a55' },
+  { id: 'gris', name: 'Renard gris', fur: '#8b939c', light: '#f1f1f1', ears: 1, paw: '#4a4f57' },
+  { id: 'argente', name: 'Renard argenté', fur: '#4a525e', light: '#dfe4ea', ears: 1, paw: '#1f242b' },
+  { id: 'corsac', name: 'Renard corsac', fur: '#c7a06b', light: '#fbf1e1', ears: 1.1, paw: '#8a6a3f' },
 ];
 
 /** Nourriture récoltée : une par bonne réponse (aussi quand on réussit une question au deuxième essai). */

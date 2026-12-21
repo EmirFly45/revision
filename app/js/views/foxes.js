@@ -11,25 +11,49 @@ const foods = (by, empty = 'rien pour le moment') => {
   return parts.length ? parts.join(' · ') : empty;
 };
 
-/** Dessin d'un renard : il grandit à chaque stade ; une étoile dorée quand il est étoilé. */
+/**
+ * Dessin d'un renard assis, vu de face. Il grandit à chaque stade :
+ * le renardeau a une grosse tête et dort au début, le grand renard porte un foulard,
+ * le renard étoilé a un foulard doré, une étoile et des étincelles.
+ */
 export function foxSvg(fox, { locked = false } = {}) {
-  const k = locked ? .8 : [.6, .7, .8, .9, 1][fox.stage], fur = locked ? '#c3d0dc' : fox.fur, light = locked ? '#e6edf3' : fox.light, ink = '#14263a';
-  const e = fox.ears ?? 1, ear = x => `${x - 14 * e},${52 - 6 * e} ${x},${52 - 40 * e} ${x + 14 * e},${50 - 4 * e}`, inner = x => `${x - 7 * e},${48 - 6 * e} ${x},${50 - 28 * e} ${x + 7 * e},${47 - 4 * e}`;
-  const asleep = !locked && fox.stage === 0;
-  const eye = x => asleep ? s('path', { d: `M${x - 6} 72 q6 5 12 0`, fill: 'none', stroke: ink, 'stroke-width': 3, 'stroke-linecap': 'round' }) : s('circle', { cx: x, cy: 71, r: 5.5, fill: ink });
-  return s('svg', { viewBox: '0 0 120 120', class: `fox ${locked ? 'locked' : ''}`, role: 'img', 'aria-label': locked ? 'Renard encore caché' : `${fox.name}, ${fox.stageName}` },
-    s('g', { transform: `translate(60 118) scale(${k}) translate(-60 -118)` },
-      s('polygon', { points: ear(36), fill: fur, stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
-      s('polygon', { points: ear(84), fill: fur, stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
-      locked ? null : [s('polygon', { points: inner(36), fill: '#3b2a24' }), s('polygon', { points: inner(84), fill: '#3b2a24' })],
-      s('path', { d: 'M18 62 Q22 40 60 38 Q98 40 102 62 Q100 86 60 110 Q20 86 18 62 Z', fill: fur, stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
-      locked ? s('text', { x: 60, y: 86, 'text-anchor': 'middle', 'font-size': 34, fill: ink }, '?') : [
-        s('path', { d: 'M24 70 Q40 74 52 90 L60 110 L68 90 Q80 74 96 70 Q94 88 60 110 Q26 88 24 70 Z', fill: light }),
-        eye(44), eye(76),
-        s('ellipse', { cx: 60, cy: 93, rx: 6, ry: 4.5, fill: ink }),
-        fox.stage >= 1 && !asleep ? s('path', { d: 'M54 100 q6 5 12 0', fill: 'none', stroke: ink, 'stroke-width': 2.5, 'stroke-linecap': 'round' }) : null,
-        asleep ? s('text', { x: 96, y: 40, 'font-size': 18, fill: ink }, 'z z') : null],
-      !locked && fox.stage === 4 ? s('polygon', { points: '60,8 66,24 83,24 69,34 74,50 60,40 46,50 51,34 37,24 54,24', fill: '#ffd04d', stroke: ink, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }) : null));
+  const st = locked ? 2 : fox.stage, ink = '#14263a', line = { stroke: ink, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+  const fur = locked ? '#c3d0dc' : fox.fur, light = locked ? '#c3d0dc' : fox.light, paw = locked ? '#c3d0dc' : fox.paw ?? '#3b2a24';
+  const k = [.66, .76, .86, .94, 1][st], head = [1.2, 1.12, 1.04, 1, 1][st], e = fox.ears ?? 1, asleep = !locked && st === 0;
+  const tip = 30 - 24 * e;
+  const ear = dir => `${60 - 30 * dir},34 ${60 - 14 * dir},24 ${60 - 32 * dir},${tip}`;
+  const inner = dir => `${60 - 27 * dir},31 ${60 - 18 * dir},25.5 ${60 - 30.5 * dir},${tip + 9 * e}`;
+  const eye = x => asleep ? s('path', { d: `M${x - 5} 45 q5 4.5 10 0`, fill: 'none', ...line })
+    : [s('ellipse', { cx: x, cy: 44, rx: 4.6, ry: 5.6, fill: ink }), s('circle', { cx: x + 1.6, cy: 41.8, r: 1.7, fill: '#fff' })];
+  const scarf = st >= 3 && !locked ? [
+    s('path', { d: 'M42 62 Q60 72 78 62 L79 69 Q60 79 41 69 Z', fill: st === 4 ? '#ffd04d' : '#2f8f5b', ...line }),
+    s('path', { d: 'M68 70 L73 84 L64 82 Z', fill: st === 4 ? '#ffd04d' : '#2f8f5b', ...line })] : null;
+  const star = (x, y, r) => s('polygon', { points: [...Array(10)].map((_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; return `${(x + q * Math.cos(a)).toFixed(1)},${(y + q * Math.sin(a)).toFixed(1)}`; }).join(' '), fill: '#ffd04d', ...line, 'stroke-width': 2 });
+  return s('svg', { viewBox: '0 -14 120 134', class: `fox ${locked ? 'locked' : ''}`, role: 'img', 'aria-label': locked ? 'Renard encore caché' : `${fox.name}, ${fox.stageName}` },
+    s('ellipse', { cx: 62, cy: 115, rx: 34 * k, ry: 4, fill: '#14263a', opacity: .12 }),
+    s('g', { transform: `translate(60 114) scale(${k}) translate(-60 -114)` },
+      // queue touffue, avec le bout clair
+      s('path', { d: 'M74 106 C98 110 114 92 108 70 C104 56 92 58 92 68 C92 82 88 94 72 96 Z', fill: fur, ...line }),
+      s('path', { d: 'M108 70 C104 56 92 58 92 68 C97 71 103 72 108 70 Z', fill: locked ? fur : '#ffffff', ...line }),
+      // corps, plastron et pattes
+      s('path', { d: 'M60 56 C80 56 85 78 83 98 C82 108 73 113 60 113 C47 113 38 108 37 98 C35 78 40 56 60 56 Z', fill: fur, ...line }),
+      locked ? null : s('path', { d: 'M60 62 C71 64 73 84 67 100 L60 107 L53 100 C47 84 49 64 60 62 Z', fill: light }),
+      s('ellipse', { cx: 49, cy: 110, rx: 8, ry: 5, fill: paw, ...line }),
+      s('ellipse', { cx: 71, cy: 110, rx: 8, ry: 5, fill: paw, ...line }),
+      scarf,
+      // tête : plus grosse pour un bébé
+      s('g', { transform: `translate(60 62) scale(${head}) translate(-60 -62)` },
+        s('polygon', { points: ear(1), fill: fur, ...line }), s('polygon', { points: ear(-1), fill: fur, ...line }),
+        locked ? null : [s('polygon', { points: inner(1), fill: '#3b2a24' }), s('polygon', { points: inner(-1), fill: '#3b2a24' })],
+        s('path', { d: 'M29 40 Q33 21 60 19 Q87 21 91 40 Q96 50 85 54 Q74 66 60 68 Q46 66 35 54 Q24 50 29 40 Z', fill: fur, ...line }),
+        locked ? s('text', { x: 60, y: 54, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: ink }, '?') : [
+          s('path', { d: 'M35 50 Q47 49 54 57 L60 66 L66 57 Q73 49 85 50 Q80 62 60 68 Q40 62 35 50 Z', fill: light }),
+          ...[eye(47), eye(73)].flat(),
+          s('circle', { cx: 39, cy: 52, r: 4, fill: '#f08a8a', opacity: .55 }), s('circle', { cx: 81, cy: 52, r: 4, fill: '#f08a8a', opacity: .55 }),
+          s('ellipse', { cx: 60, cy: 56, rx: 4.2, ry: 3.2, fill: ink }),
+          asleep ? null : s('path', { d: 'M55.5 60.5 q4.5 3.5 9 0', fill: 'none', ...line, 'stroke-width': 2 })]),
+      asleep ? s('text', { x: 98, y: 8, 'font-size': 15, 'font-weight': 700, fill: ink, 'aria-hidden': 'true' }, 'z', s('tspan', { dx: 3, dy: -8, 'font-size': 11 }, 'z')) : null),
+    !locked && st === 4 ? [star(18, 10, 12), star(104, 8, 6), star(112, 30, 4)] : null);
 }
 
 const growBar = fox => fox.next
