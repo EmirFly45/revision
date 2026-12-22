@@ -1,10 +1,10 @@
 // Formats d'exercices. Chaque format appelle done(correct) une seule fois ; l'explication s'affiche toujours ensuite.
 import { h, btn, bar } from '../core/ui.js';
-import { listen, speak, stop, isMuted } from './voice.js';
+import { listen, speak, stop } from './voice.js';
 import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
 import { foodOf } from '../core/foxes.js';
-import { gainLine, companion, readQuestionOn } from '../views/foxes.js';
+import { gainLine, companion } from '../views/foxes.js';
 
 const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
 
@@ -284,7 +284,7 @@ const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’
  */
 export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [], reward = false }) {
   const queue = items.map(item => ({ item, retry: false }));
-  let i = 0, good = 0, first = 0, shown = 0;
+  let i = 0, good = 0, first = 0;
   const gained = []; // nourriture des renards gagnée pendant la série
   const buddy = companion(reward); // le renard qui accompagne la série
 
@@ -317,10 +317,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       feedback.scrollIntoView({ block: 'nearest' });
       next.focus({ preventScroll: true });
     });
-    const me = ++shown;
-    // Question en anglais : lue une fois toute seule, juste après le renard (jamais les réponses, jamais quand il faut écouter un mot).
-    const readQ = en && !item.audio && readQuestionOn() && !isMuted() ? () => setTimeout(() => { if (me === shown && root.isConnected && !feedback.childElementCount) speak(en.say, 'en-GB'); }, 350) : null;
-    buddy.start(i, queue.length, retry, item, readQ);
+    buddy.start(i, queue.length, retry);
     root.replaceChildren(bar(i, queue.length, en ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), buddy.node,
       h('section', { class: 'card question' },
         retry && h('p', { class: 'tag', lang: en ? 'en' : null }, TIPS.retry[en ? 1 : 0]),
