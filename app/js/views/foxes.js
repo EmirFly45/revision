@@ -208,15 +208,15 @@ export function companion(active = true) {
   let row = 0, cured = 0, k = 0;
   const draw = () => pic.replaceChildren(foxSvg(fox, { sick: sickLevel(sick.size), awake: true }));
   const play = cls => { pic.classList.remove('hop', 'tilt', 'heal'); void pic.offsetWidth; pic.classList.add(cls); };
-  let auto = false; // avant une question, le renard parle en silence : sa voix ne couvre pas la consigne
+  let auto = false; // le renard parle à voix haute, sauf avant une question où il faut écouter un mot
   const say = (a, b = null) => bubble.say([a[0], b?.[0]], [a[1], b?.[1]], { auto });
   draw();
   return {
     node,
     get cured() { return cured; },
     /** Avant chaque question. */
-    start(i, n, retry) {
-      k++; auto = false;
+    start(i, n, retry, item = null) {
+      k++; auto = !item?.audio; // à chaque nouvelle question, le renard parle anglais ; il se tait seulement si la question fait écouter un mot
       const lvl = sickLevel(sick.size);
       if (i === 0) return say([L.hello(fox.en ?? 'fox'), `Salut ! Je suis ton renard (${fox.name}). On le fait ensemble !`],
         lvl ? [L.sickHint(lvl), `${HEALTH[lvl]}. Réussis une question manquée pour me soigner.`] : null);

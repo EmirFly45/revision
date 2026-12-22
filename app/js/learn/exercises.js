@@ -317,7 +317,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
       feedback.scrollIntoView({ block: 'nearest' });
       next.focus({ preventScroll: true });
     });
-    buddy.start(i, queue.length, retry);
+    buddy.start(i, queue.length, retry, item);
     root.replaceChildren(bar(i, queue.length, en ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), buddy.node,
       h('section', { class: 'card question' },
         retry && h('p', { class: 'tag', lang: en ? 'en' : null }, TIPS.retry[en ? 1 : 0]),
