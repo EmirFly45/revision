@@ -447,3 +447,19 @@ test('épreuves : niveaux et objectifs ne baissent jamais, aucune comparaison ni
   const txt = JSON.stringify(G.GAMES) + (await import('node:fs')).readFileSync(new URL('../app/js/views/games.js', import.meta.url), 'utf8');
   assert.ok(!/mieux que|des joueurs à|better than|\d+\s*ms\b|secondes? par/i.test(txt), 'pas de comparaison anxiogène ni de contrainte de vitesse');
 });
+
+test('vie des renards et humeur du jour', async () => {
+  const { LIFE, INJURIES, injuryOf, chapters, MOODS, CAUSES, nickOf } = await import('../app/js/content/fox-life.js');
+  const { SPECIES } = await import('../app/js/core/foxes.js');
+  for (const sp of SPECIES) { assert.ok(LIFE[sp.id]?.nick, `prénom pour ${sp.id}`); assert.equal(chapters(sp).length, 5); }
+  assert.equal(nickOf({ id: 'roux' }), 'Rusty');
+  assert.equal(injuryOf(0, 123), null, 'en pleine forme : pas de blessure');
+  const a = injuryOf(2, 1_700_000_000_000);
+  assert.ok(INJURIES[2].includes(a));
+  assert.equal(injuryOf(2, 1_700_000_000_000), a, 'la même blessure tant que la question n’est pas soignée');
+  assert.equal(MOODS.length, 3, 'trois grands choix');
+  for (const m of MOODS) assert.ok(m.feelings.length <= 4 && m.reply[0] && m.reply[1]);
+  assert.ok(CAUSES.some(c => /ne pas dire/.test(c[1]) && /don’t want to say/.test(c[2])), 'il peut toujours ne rien dire');
+  const all = JSON.stringify([INJURIES, MOODS, SPECIES.map(chapters)]);
+  assert.ok(!/a (little )?cold\b|rhume|mieux que|better than|sang|blood|mort|dead/i.test(all), 'ni rhume, ni comparaison, ni détail effrayant');
+});

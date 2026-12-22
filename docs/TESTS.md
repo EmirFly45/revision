@@ -77,5 +77,11 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 55 | Refuge | Ouvrir « Mes renards » | Carte « Mon refuge » : énergie du jour, étoiles et accessoires débloqués ; une erreur ne retire rien |
 | 56 | Le renard parle à chaque question | Lancer une série (son activé, voix du renard activée) | À chaque nouvelle question, le renard dit sa phrase en anglais à voix haute, sans toucher 🔊 ; il se tait seulement avant une question où il faut écouter un mot |
 | 57 | Écriture arabe | Donner à manger au renard (mots arabes activés) ; ouvrir « Les mots arabes du renard » | « Chokran (شكرا) », « Bismillah (بسم الله) », « Alhamdoulillah (الحمد لله) » : l’écriture arabe est entre parenthèses, de droite à gauche ; la voix lit seulement le mot |
+| 58 | Humeur du jour | Ouvrir l’accueil (élève) ; toucher « Not good », puis « worried » et « I had a problem with a friend. » ; « Done » | Le renard demande « How are you today? » ; réponses en anglais avec le français en petit ; toucher une réponse la fait dire en anglais ; « Why? » propose des phrases toutes prêtes ; le renard répond avec douceur ; « I’d rather not say » est toujours possible |
+| 59 | Humeur côté parent | Ouvrir la vue parent | « Humeur de l’élève » : les 14 derniers jours ; une phrase douce si « pas bien » 3 fois sur les 5 dernières réponses |
+| 60 | Blessures racontées | Rater une question, ouvrir « Mes renards » | Le renard a un prénom (Rusty, Snowy, Pip…) ; une petite histoire de blessure en anglais avec la traduction ; un pansement sur le renard ; il ne perd rien |
+| 61 | Journal du renard | Ouvrir « Mes renards » | « La vie de Rusty » : un chapitre par stade, les suivants sont verrouillés ; chaque chapitre s’écoute en anglais, normal ou lentement |
+| 62 | Question lue toute seule | Lancer une série en anglais | Le renard parle, puis la question est lue une fois ; jamais les réponses ; pas de lecture quand il faut écouter un mot ; réglage « Lire la question en anglais » dans « Mes renards » |
+| 63 | But du jeu des renards | Ouvrir « Mes renards » | « The goal of the game » tout en haut : 6 étapes en anglais, chacune s’écoute ; « Aide en français » donne la traduction |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

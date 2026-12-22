@@ -392,3 +392,27 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .toys-grid .got { background: var(--ok-fond); }
 @media (prefers-reduced-motion: no-preference) { .game-row.next .g-tile { animation: nod 2.4s ease-in-out infinite; } }
 .arabic { font-family: "Geeza Pro", "Noto Naskh Arabic", "Arial", sans-serif; font-weight: 400; font-size: 1.1em; unicode-bidi: isolate; white-space: nowrap; }
+
+/* v31 : humeur du jour, blessures racontées, journal du renard */
+.mood-card .buddy { margin-bottom: .6rem; }
+.mood-big { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.mood-btn { display: grid; justify-items: center; gap: .1rem; padding: .7rem .3rem; border: 2px solid var(--bord, #c9c9d6); border-radius: 16px; background: var(--blanc, #fff); color: inherit; font: inherit; cursor: pointer; min-height: 96px; }
+.mood-btn:focus-visible, .mood-btn:hover { border-color: var(--primaire); }
+.mood-face { font-size: 2.2rem; line-height: 1; }
+.mood-btn small, .mood-en { font-size: .8rem; opacity: .8; font-weight: 400; }
+.mood-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0 .7rem; }
+.mood-card h3 { font-size: 1rem; margin: .6rem 0 .2rem; }
+.mood-line { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.mood-chosen { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin: 0 0 .4rem; }
+.linkish { background: none; border: 0; padding: .6rem 0 0; color: var(--primaire); text-decoration: underline; font: inherit; cursor: pointer; min-height: 44px; }
+.health .buddy { margin: .4rem 0; }
+.life .locked-ch { opacity: .75; margin: .35rem 0; }
+.life .acc-body p { margin-top: 0; }
+.goal-steps { padding-left: 0; list-style: none; display: grid; gap: .45rem; margin: .4rem 0; }
+.goal-steps li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: .4rem; align-items: center; }
+.mood-chips .chip { max-width: 100%; flex-wrap: wrap; }
+.mood-chips.reasons { display: grid; grid-template-columns: 1fr; }
+.mood-chips.reasons .chip { justify-content: flex-start; text-align: left; border-radius: 14px; padding: .45rem .8rem; column-gap: .5rem; }
+.mood-chips.reasons .chip > span[lang] { flex: 1; }
+.mood-chips.reasons .mood-en { flex-basis: 100%; padding-left: 1.9rem; }
+.mood-card, .mood-card * { min-width: 0; }

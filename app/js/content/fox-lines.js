@@ -3,9 +3,10 @@
 // Aucun écran ici, aucune donnée : ce fichier se charge aussi dans Node.
 import { GROWN, STAGES, SPECIES } from '../core/foxes.js';
 import { GAMES } from '../core/games.js';
+import { LIFE, lifeLines } from './fox-life.js';
 
 export const STAGE_EN = ['sleepy baby fox', 'baby fox', 'young fox', 'big fox', 'Star Fox'];
-export const SICK_EN = ['I feel great', 'I have a little cold', 'I am sick, I need help'];
+export const SICK_EN = ['I feel great', 'I got a little hurt', 'I am hurt, I need care'];
 export const YUM = [['Yum, thank you! 😋', 'Miam, merci !'], ['Delicious! One more?', 'Délicieux ! Encore une ?'], ['Well done! Now I can grow.', 'Bien joué ! Je peux grandir.'], ['Great answer!', 'Super réponse !'], ['I love it, thank you!', 'Je me régale, merci !']];
 export const SOFT = [['That’s OK. We learn from mistakes.', 'Ce n’est pas grave. On apprend en se trompant.'], ['No problem. Read the correction with me.', 'Pas de souci. Lis la correction avec moi.'], ['Everybody makes mistakes. You can do it!', 'Tout le monde se trompe. Tu vas y arriver !']];
 export const GO = [['Your turn! Take your time.', 'À toi ! Prends ton temps.'], ['I’m here with you.', 'Je suis avec toi.'], ['Read the question carefully. There is no hurry.', 'Lis bien la question. Rien ne presse.'], ['Let’s keep going together!', 'On continue ensemble !']];
@@ -20,7 +21,7 @@ const thanks = ar => ar ? 'Chokran' : 'Thank you';
 
 /** Les phrases qui changent (un nombre, un nom) : chaque variante possible est enregistrée. */
 export const L = {
-  hello: sp => `Hi! I’m your ${sp}. Let’s do this together!`,
+  hello: (sp, nick) => `Hi! I’m ${nick}, your ${sp}. Let’s do this together!`,
   sickHint: lvl => `${SICK_EN[lvl]}. Get a question right after a mistake to make me better.`,
   retry: 'Here is a question to try again. Get it right to make me better! 🩺',
   last: 'Last question! You’re nearly there.',
@@ -30,15 +31,15 @@ export const L = {
   better: ar => `✨ ${thanks(ar)}, doctor! I feel better.`,
   allBetter: ar => ar ? '✨ Alhamdoulillah, I’m all better! Chokran, doctor!' : '✨ I’m all better! Thank you, doctor!',
   chokranYum: 'Chokran! 😋 That was yummy.',
-  cold: 'Atchoo! 🤧 I have a little cold. Get this question right later and I’ll feel better.',
+  cold: 'Ouch! 🩹 I got a little hurt. Get this question right later and I’ll feel better.',
   comeBack: 'This question will come back. You can make me better then.',
   cured: (n, ar) => `🩺 You made me better ${n} ${n > 1 ? 'times' : 'time'}. ${thanks(ar)}, doctor!`,
-  newFox: sp => `🎁 A new baby fox is here! Say hello to me: I’m your ${sp}.`,
+  newFox: (sp, nick) => `🎁 A new baby fox is here! Say hello to me: I’m ${nick}, your ${sp}.`,
   grew: st => `🎉 Look! I grew up. I’m a ${STAGE_EN[st]} now!`,
   delicious: ar => `😋 That was delicious. ${thanks(ar)}!`,
   bismillah: '🤲 Bismillah!', letsEat: 'Let’s eat!', hamd: 'Alhamdoulillah!',
-  coachCold: n => `I have a cold 🤧. Please help me! Tap “Heal my fox” and get ${n > 1 ? 'the questions' : 'the question'} right.`,
-  medicine: 'Every right answer is medicine.',
+  coachCold: n => `I’m hurt 🩹. Please help me! Tap “Heal my fox” and get ${n > 1 ? 'the questions' : 'the question'} right.`,
+  medicine: 'Every right answer is a bandage.',
   hungry: 'I’m hungry! Tap “Feed” to give me your basket. Then I can grow. 😋',
   great: 'Alhamdoulillah, I feel great! 💚',
   more: (n, st) => `Answer questions to get food. ${n} more and I become a ${STAGE_EN[st]}!`,
@@ -58,7 +59,7 @@ export const GUIDE_EN = [
   'Spell a word right the first time, with no hint: you get honey. Honey counts double!',
   'Food goes into your basket. Tap “Feed” to give your basket to your fox.',
   `Your fox eats and grows. There are 5 steps. After ${GROWN} pieces of food, your fox is a Star Fox!`,
-  'A mistake gives your fox a little cold. Don’t worry: your fox loses nothing.',
+  'A mistake gives your fox a little injury. Don’t worry: your fox loses nothing.',
   'To make your fox better, get the missed question right. Tap “Heal my fox” to try again now.',
   'When your fox is a Star Fox, a new baby fox arrives. Collect them all!',
 ];
@@ -76,7 +77,8 @@ export function foxLines() {
   const out = new Set(), put = t => { const s = spoken(t); if (/\p{L}/u.test(s)) out.add(s); };
   for (const list of [YUM, SOFT, GO]) for (const [en] of list) put(en);
   for (const w of AR_WORDS) put(w.word);
-  for (const sp of [...SPECIES.map(s => s.en), 'fox']) { put(L.hello(sp)); put(L.newFox(sp)); }
+  for (const s of SPECIES) { put(L.hello(s.en, LIFE[s.id].nick)); put(L.newFox(s.en, LIFE[s.id].nick)); }
+  for (const t of lifeLines()) put(t);
   for (const lvl of [1, 2]) put(L.sickHint(lvl));
   for (let n = 3; n <= MAX_ROW; n++) put(L.row(n));
   put(rowLine(MAX_ROW + 1));

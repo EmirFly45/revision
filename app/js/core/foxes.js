@@ -98,7 +98,7 @@ export function toHeal(attempts, now = Date.now()) {
 
 /** 0 : en forme ; 1 : petit rhume (1 ou 2 questions) ; 2 : malade (3 questions ou plus). */
 export const sickLevel = n => n <= 0 ? 0 : n < 3 ? 1 : 2;
-export const HEALTH = ['En pleine forme', 'Un petit rhume', 'Malade, il a besoin de soins'];
+export const HEALTH = ['En pleine forme', 'Un petit bobo', 'Blessé, il a besoin de soins'];
 
 /** Questions guéries : manquées puis réussies plus tard, sur la période. */
 export function healed(attempts, since = 0) {

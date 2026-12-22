@@ -18,6 +18,7 @@ import { foxCard, harvestNote } from './foxes.js';
 import { weekStrip, seriesSection } from './days.js';
 import { wordsCard, lessonWords, wordsToDo, spellingCard } from './words.js';
 import { dailyHero, dailyTraining } from './games.js';
+import { moodCard } from './mood.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
@@ -65,6 +66,7 @@ export function home(root) {
   const pending = list('document').filter(d => !d.ready).length;
   add(root,
     dailyHero(),
+    moodCard(),
     dailyTraining(),
     plan.length ? null : h('p', { class: 'lead' }, 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
     plan.length ? todayCard(plan) : null,
