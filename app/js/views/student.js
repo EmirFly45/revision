@@ -15,10 +15,9 @@ import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
 import { foxCard, foxReport, harvestNote } from './foxes.js';
-import { goalHome } from './goal.js';
 import { weekStrip, seriesSection } from './days.js';
 import { wordsCard, lessonWords, wordsToDo, spellingCard } from './words.js';
-import { dailyHero, dailyTraining } from './games.js';
+import { dailyHero, dailyTraining, startButton } from './games.js';
 import { moodCard } from './mood.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
@@ -68,8 +67,8 @@ export function home(root) {
   add(root,
     dailyHero(),
     moodCard(),
+    startButton(),
     foxReport(),
-    goalHome(),
     dailyTraining(),
     plan.length ? null : h('p', { class: 'lead' }, 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
     plan.length ? todayCard(plan) : null,

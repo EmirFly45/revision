@@ -322,7 +322,7 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 /* ---------- Épreuves du jour : accueil, fiche, bilan ---------- */
 /* couple: blanc sur g-mots */ /* couple: blanc sur g-ortho */ /* couple: blanc sur g-phrases */ /* couple: blanc sur g-parler */ /* couple: blanc sur g-prepa */ /* couple: blanc sur ciel */
 :root { --g-mots: #5b3aa6; --g-ortho: #a3420f; --g-phrases: #0b6464; --g-parler: #ad1f55; --g-prepa: #23548f; --ciel: #1c5d8c; }
-.g-mots { --g: var(--g-mots); } .g-ortho { --g: var(--g-ortho); } .g-phrases { --g: var(--g-phrases); } .g-parler { --g: var(--g-parler); } .g-prepa { --g: var(--g-prepa); }
+.g-mots { --g: var(--g-mots); } .g-ortho { --g: var(--g-ortho); } .g-phrases { --g: var(--g-phrases); } .g-parler { --g: var(--g-parler); } .g-prepa { --g: var(--g-prepa); } .g-unit1 { --g: #1f6a35; } /* couple: blanc sur #1f6a35 */
 .hero-day { display: grid; gap: .7rem; margin: -1.25rem -1rem 0; padding: 1rem 1rem 1.3rem; border-radius: 0 0 28px 28px; color: var(--blanc);
   background: radial-gradient(circle at 100% 0, #2f86b9 0 30%, transparent 31%), linear-gradient(160deg, var(--ciel), var(--primaire)); }
 .hero-day h1 { color: var(--blanc); }
@@ -433,3 +433,4 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .field { display: grid; gap: .25rem; margin: .5rem 0; font-weight: 700; } .field input, .field select { font: inherit; min-height: 46px; padding: .3rem .6rem; border: 2px solid #c9c9d6; border-radius: 10px; }
 a.btn, a.btn:visited, a.hero-start { text-decoration: none; }
 .fox-report.foxcard { display: block; }
+.start-main { background: var(--ciel); color: #fff; margin: .2rem 0 1rem; } .start-main small { color: #fff; }

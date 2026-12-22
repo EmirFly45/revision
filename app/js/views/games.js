@@ -17,6 +17,8 @@ import { weekStrip } from './days.js';
 import { endNote } from './notes.js';
 import { wordsToDo, bookWords } from './words.js';
 import { lessons, PARENT_NOTE } from './student.js';
+import { ENGLISH1 } from '../content/english1.js';
+import { GOAL_ID, goalProgress, daysLeft, perDay } from '../core/goals.js';
 
 const go = p => { location.hash = '#/' + p; };
 const parent = () => device.get('role') === 'parent';
@@ -34,12 +36,41 @@ export function speakSentences(n = 4, day = dayKey()) {
 }
 
 /** Épreuves possibles aujourd'hui : seulement celles qui ont du contenu. */
+// ---------- Unit 1 en 10 jours ----------
+// La date de fin est posée le premier jour (aujourd'hui + 9 jours), puis gardée : la dose du jour = ce qui reste / jours restants.
+let asked = false;
+function unitGoal() {
+  const g = get(GOAL_ID);
+  if (g || parent()) return g;
+  const until = dayKey(Date.now() + 9 * 86_400_000), auto = { label: 'Unit 1 en 10 jours', preset: 'unit1', until, at: Date.now(), auto: true };
+  if (!asked) { asked = true; save('objectif', GOAL_ID, auto); }
+  return auto;
+}
+/** Où il en est aujourd'hui : la dose du jour et les nouvelles questions réussies aujourd'hui. */
+let paceMemo = null;
+export function unitPace() {
+  const attempts = list('attempt'), key = `${attempts.length}:${attempts.at(-1)?.at ?? 0}:${dayKey()}:${get(GOAL_ID)?.until ?? ''}`;
+  if (paceMemo?.key === key) return paceMemo.value;
+  const value = computePace(attempts);
+  paceMemo = { key, value };
+  return value;
+}
+function computePace(attempts) {
+  const g = unitGoal() ?? { preset: 'unit1', until: dayKey(Date.now() + 9 * 86_400_000) };
+  const p = goalProgress(g, attempts, fullLesson), today = dayKey(), firstRight = new Map();
+  for (const a of [...attempts].sort((x, y) => x.at - y.at)) if (a.correct && !firstRight.has(a.itemId)) firstRight.set(a.itemId, a.at);
+  const ids = new Set(ENGLISH1.flatMap(l => (fullLesson(l).items ?? []).map(i => i.id)));
+  const todayNew = [...firstRight].filter(([id, at]) => ids.has(id) && dayKey(at) === today).length;
+  const left = p.total - p.done, days = daysLeft(g.until) || 1, target = perDay(left + todayNew, days);
+  return { p, target, todayNew, rest: Math.max(0, target - todayNew), done: p.complete || todayNew >= target };
+}
+
 export function available() {
-  const ok = { mots: wordsToDo() != null, ortho: bookWords().filter(spellable).length >= 3, phrases: orderItems().length >= 3, parler: speakSentences().length > 0, prepa: prepLessons().length > 0 };
+  const ok = { unit1: !unitPace().p.complete, mots: wordsToDo() != null, ortho: bookWords().filter(spellable).length >= 3, phrases: orderItems().length >= 3, parler: speakSentences().length > 0, prepa: prepLessons().length > 0 };
   return GAMES.filter(g => ok[g.id]);
 }
 const statsOf = id => gameStats(id, list('attempt'), orals());
-const doneToday = id => playedToday(id, list('attempt'), orals());
+const doneToday = id => id === 'unit1' ? unitPace().done : playedToday(id, list('attempt'), orals());
 const playRoute = g => g.play ?? (prepLessons()[0] ? `lecon/${prepLessons()[0].id}` : '');
 /** La prochaine épreuve pas encore jouée aujourd'hui. */
 export const nextGame = (after = null) => { const a = available(), i = a.findIndex(g => g.id === after); return [...a.slice(i + 1), ...a.slice(0, i + 1)].find(g => g.id !== after && !doneToday(g.id)) ?? null; };
@@ -68,15 +99,14 @@ export function dailyHero() {
     h('div', { class: 'hero-chips' },
       h('a', { class: 'hchip', href: '#/series' }, `🐾 ${st.current ? plural(st.current, 'jour', 'jours') + ' de suite' : 'Commence ta suite'}`),
       h('span', { class: 'hchip', role: 'img', 'aria-label': `Énergie du renard : ${en.have} sur ${en.max}` }, '⚡', h('span', { class: 'cells', 'aria-hidden': 'true' }, Array.from({ length: en.max }, (_, i) => h('i', { class: i < en.have ? 'on' : '' })))),
-      h('a', { class: 'hchip', href: '#/renards' }, `⭐ ${plural(stars, 'étoile', 'étoiles')}`)),
-    startButton(games));
+      h('a', { class: 'hchip', href: '#/renards' }, `⭐ ${plural(stars, 'étoile', 'étoiles')}`)));
 }
 
 /** Le gros bouton du haut, comme « Commencer » : il lance tout de suite la prochaine épreuve du jour. */
-function startButton(games) {
+export function startButton(games = available()) {
   const g = nextGame();
-  if (g) return h('a', { class: 'hero-start', href: '#/' + playRoute(g) }, `▶ ${games.some(x => doneToday(x.id)) ? 'Continue' : 'Start'}`, h('small', {}, ` · ${games.some(x => doneToday(x.id)) ? 'Continuer' : 'Commencer'} : ${g.en}`));
-  return games.length ? h('a', { class: 'hero-start', href: `#/epreuve/${games[0].id}` }, '🔁 Play again', h('small', {}, ' · Rejouer')) : null;
+  if (g) return h('a', { class: 'hero-start start-main', href: '#/' + playRoute(g) }, `▶ ${games.some(x => doneToday(x.id)) ? 'Continue' : 'Start'}`, h('small', {}, ` · ${games.some(x => doneToday(x.id)) ? 'Continuer' : 'Commencer'} : ${g.en}`));
+  return games.length ? h('a', { class: 'hero-start start-main', href: `#/epreuve/${games[0].id}` }, '🔁 Play again', h('small', {}, ' · Rejouer')) : null;
 }
 
 export function dailyTraining() {
@@ -89,7 +119,7 @@ export function dailyTraining() {
       const ok = doneToday(g.id), st = statsOf(g.id);
       return h('li', {}, h('a', { class: `game-row ${ok ? 'done' : ''} ${g === first ? 'next' : ''}`, href: `#/epreuve/${g.id}` }, tile(g, ok),
         h('span', { class: 'g-name' }, h('strong', { lang: 'en' }, g.en), h('small', { class: `g-sub g-${g.id}-t` }, g.fr)),
-        h('span', { class: 'g-state' }, ok ? '✅ Fait' : levelChip(st))));
+        h('span', { class: 'g-state' }, ok ? '✅ Fait' : g.id === 'unit1' ? (p => h('small', { class: 'lv-chip', lang: 'en' }, `${p.todayNew}/${p.target} today`))(unitPace()) : levelChip(st))));
     })),
     first ? btn(done ? `Continuer : ${first.en}` : 'Commencer', () => go(`epreuve/${first.id}`), 'big-btn')
       : h('p', { class: 'feedback yes' }, '🌟 Ton entraînement du jour est terminé. Bravo ! Tu peux rejouer une épreuve si tu veux.'));
@@ -143,9 +173,37 @@ export function gameView(root, id) {
 
 // ---------- Les épreuves qui ont leur propre écran ----------
 export function playGame(root, id) {
+  if (id === 'unit1') return playUnit(root);
   if (id === 'phrases') return playPhrases(root);
   if (id === 'parler') return playSpeak(root);
   go(`epreuve/${id}`);
+}
+
+/** Une série courte de l'Unit 1 : les questions pas encore réussies, leçon après leçon, dans l'ordre du livre. */
+function playUnit(root) {
+  const trying = parent(), sessionId = uid(), before = statsSnapshot(), pace = unitPace();
+  const right = new Set(list('attempt').filter(a => a.correct).map(a => a.itemId)), of = new Map();
+  const todo = [];
+  for (const l of ENGLISH1) { const full = fullLesson(l); for (const it of full.items ?? []) { of.set(it.id, full); if (!right.has(it.id)) todo.push(it); } }
+  const size = Math.max(5, Math.min(10, pace.rest || 8)), items = todo.slice(0, size);
+  const lesson = of.get(items[0]?.id);
+  add(root, h('h1', { lang: 'en' }, '📘 Unit 1'), lesson ? h('p', { class: 'tag' }, lesson.title) : null);
+  if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
+  if (!items.length) return add(root, h('section', { class: 'card end' }, h('h2', { lang: 'en' }, '🏆 Unit 1 is finished!'), h('p', {}, 'Tu as réussi toutes les questions de l’Unit 1. Bravo !')));
+  const box = h('div', {}); add(root, box);
+  const vocab = [...new Set(items.map(i => of.get(i.id)))].flatMap(l => l.vocab ?? []);
+  runSeries(box, items, {
+    english: true, vocab, reward: !trying,
+    onAnswer: ({ item, correct, retry }) => { const l = of.get(item.id); return trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: 'revision', sessionId }); },
+    onFree: ({ item, answer }) => { const l = of.get(item.id); return trying || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles?.join(' / '), answer }); },
+    onEnd: end => { const after = unitPace();
+      box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '📘'),
+        h('h2', { lang: 'en' }, after.done ? 'Today’s Unit 1 is done!' : `Well done! ${after.rest} more ${after.rest > 1 ? 'questions' : 'question'} today.`),
+        h('p', {}, after.done ? 'Ta dose de l’Unit 1 est faite pour aujourd’hui. Bravo !' : `Bravo ! Encore ${plural(after.rest, 'question', 'questions')} aujourd’hui pour rester sur le chemin des 10 jours.`),
+        h('p', { class: 'hint' }, `Unit 1 : ${after.p.finishedLessons} leçons terminées sur ${after.p.lessons.length}.`),
+        endNote(end, sessionId), harvestNote(end.gained, end.cured)),
+      gameReport('unit1', { before, replay: () => { root.replaceChildren(); playUnit(root); } })); },
+  });
 }
 
 function playPhrases(root) {

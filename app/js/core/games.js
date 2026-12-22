@@ -7,6 +7,9 @@ import { dayKey } from './foxes.js';
 
 /** Les épreuves, dans l'ordre de l'entraînement du jour. */
 export const GAMES = [
+  { id: 'unit1', en: 'Unit 1', fr: 'Finir l’Unit 1', icon: '📘', play: 'epreuve/unit1/jouer',
+    rules: ['Answer the questions of Unit 1, lesson after lesson.', 'Each day has a small amount of questions, so you finish Unit 1 in 10 days. There is no timer.'],
+    rulesFr: ['Réponds aux questions de l’Unit 1, leçon après leçon.', 'Chaque jour a sa petite dose de questions, pour finir l’Unit 1 en 10 jours. Il n’y a pas de chrono.'] },
   { id: 'mots', en: 'Vocabulary', fr: 'Vocabulaire', icon: '🧠', play: 'mots',
     rules: ['Look at the word and listen to it. Then choose the right answer.', 'Words you miss come back another day. There is no timer.'],
     rulesFr: ['Regarde le mot et écoute-le. Puis choisis la bonne réponse.', 'Les mots ratés reviennent un autre jour. Il n’y a pas de chrono.'] },
@@ -27,6 +30,7 @@ export const gameById = id => GAMES.find(g => g.id === id) ?? null;
 
 /** Les réponses qui appartiennent à chaque épreuve (premier essai seulement pour les points). */
 const MINE = {
+  unit1: a => a.lessonId?.startsWith('en1-u1-') && a.mode !== 'preparation',
   mots: a => a.itemId?.startsWith('mot:'),
   ortho: a => a.itemId?.startsWith('ortho:'),
   phrases: a => a.format === 'order',

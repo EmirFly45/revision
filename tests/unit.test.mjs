@@ -481,3 +481,9 @@ test('objectif des vacances : terminer l’Unit 1', async () => {
   assert.equal(daysLeft('2027-01-03', new Date('2027-01-05T09:00').getTime()), 0, 'jamais négatif');
   assert.equal(perDay(100, 10), 10); assert.equal(perDay(5, 0), 5); assert.equal(perDay(0, 3), 0);
 });
+
+test('l’épreuve Unit 1 est la première de la série du jour', async () => {
+  const { GAMES, ofGame } = await import('../app/js/core/games.js');
+  assert.equal(GAMES[0].id, 'unit1');
+  assert.equal(ofGame('unit1', [{ lessonId: 'en1-u1-corps', mode: 'revision' }, { lessonId: 'en1-u1-corps', mode: 'preparation' }, { lessonId: 'autre' }]).length, 1);
+});
