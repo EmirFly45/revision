@@ -45,7 +45,7 @@ export function moodCard() {
       bubble.say([MOOD_ASK[0]], [MOOD_ASK[1]], { auto: talkNow });
       return box.replaceChildren(h('div', { class: 'buddy' }, pic, bubble.node),
         h('div', { class: 'mood-big' }, MOODS.map(x => h('button', { type: 'button', class: `mood-btn m-${x.id}`, onclick: async () => { await store({ mood: x.id }); editing = true; draw(true); } },
-          h('span', { class: 'mood-face', 'aria-hidden': 'true' }, x.icon), h('strong', { lang: 'en' }, x.en), h('small', {}, x.fr)))),
+          h('span', { class: 'mood-face', 'aria-hidden': 'true' }, x.icon), h('strong', { lang: x.en === x.fr ? 'fr' : 'en' }, x.en), x.en === x.fr ? null : h('small', {}, x.fr)))),
         h('button', { type: 'button', class: 'linkish', onclick: async () => { await store({ mood: 'skip', done: true }); editing = false; draw(); } }, h('span', { lang: 'en' }, 'I’d rather not say'), h('small', {}, ' · Je préfère ne pas répondre')));
     }
     // 3. Ses sentiments, puis la réponse du renard.

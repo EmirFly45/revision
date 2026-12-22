@@ -1,6 +1,6 @@
 // Mode hors ligne. VERSION est calculée par « node tools/version.mjs » : ne pas la modifier à la main.
-const VERSION = '521705c0d5';
-const NUMBER = 31; // numéro lisible, affiché dans les réglages
+const VERSION = '3b0d62413d';
+const NUMBER = 32; // numéro lisible, affiché dans les réglages
 const SHELL = 'revision-' + VERSION, LIBS = 'revision-bibliotheques-1', VOICES = 'revision-voix';
 const FILES = [
   './', 'config.js', 'manifest.webmanifest', 'css/app.css', 'js/app.js',
