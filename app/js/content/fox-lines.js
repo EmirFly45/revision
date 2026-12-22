@@ -2,6 +2,7 @@
 // enregistre chaque phrase à l'avance avec la voix naturelle (voir docs/VOIX.md).
 // Aucun écran ici, aucune donnée : ce fichier se charge aussi dans Node.
 import { GROWN, STAGES, SPECIES } from '../core/foxes.js';
+import { GAMES } from '../core/games.js';
 
 export const STAGE_EN = ['sleepy baby fox', 'baby fox', 'young fox', 'big fox', 'Star Fox'];
 export const SICK_EN = ['I feel great', 'I have a little cold', 'I am sick, I need help'];
@@ -42,6 +43,14 @@ export const L = {
   great: 'Alhamdoulillah, I feel great! 💚',
   more: (n, st) => `Answer questions to get food. ${n} more and I become a ${STAGE_EN[st]}!`,
   star: 'I’m a Star Fox! 🌟 Keep going: a new baby fox is coming.',
+  // Accueil du jour et épreuves
+  morning: 'Hello! Ready for today’s training? 🦊',
+  left: n => n === 1 ? 'Only one game left today. You can do it!' : `${n} games left today. Let’s play together!`,
+  dayDone: 'You did all your games today. I’m so proud of you! 🌟',
+  ready: game => `Ready? Let’s play ${game.replace(/!$/, '')}!`,
+  replay: 'Good job! Do you want to play again?',
+  levelUp: 'Level up! Well done! 🎉',
+  newToy: 'Look! I have a new toy for my den. Thank you! 🎁',
 };
 
 export const GUIDE_EN = [
@@ -79,5 +88,8 @@ export function foxLines() {
   for (const k of ['retry', 'last', 'half', 'saved', 'chokranYum', 'cold', 'comeBack', 'bismillah', 'letsEat', 'hamd', 'medicine', 'hungry', 'great', 'star']) put(L[k]);
   for (const n of [1, 2]) put(L.coachCold(n));
   for (const t of GUIDE_EN) put(t);
+  for (let n = 1; n <= GAMES.length; n++) put(L.left(n));
+  for (const k of ['morning', 'dayDone', 'replay', 'levelUp', 'newToy']) put(L[k]);
+  for (const g of GAMES) { put(L.ready(g.en)); g.rules.forEach(put); }
   return [...out];
 }

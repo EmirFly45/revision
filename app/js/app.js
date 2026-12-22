@@ -8,6 +8,7 @@ import { dashboard } from './views/parent.js';
 import { foxesView } from './views/foxes.js';
 import { seriesView } from './views/days.js';
 import { healView } from './views/soins.js';
+import { gameView, playGame } from './views/games.js';
 import { preload } from './learn/recorded.js';
 import { startUpdates, applyUpdate } from './core/update.js';
 import { settings, welcome } from './views/settings.js';
@@ -31,7 +32,7 @@ function header() {
     h('button', { type: 'button', class: 'icon', 'aria-pressed': String(!isMuted()), 'aria-label': isMuted() ? 'Activer le son' : 'Couper le son', onclick: () => { setMuted(!isMuted()); header(); toast(isMuted() ? 'Le son est coupé.' : 'Le son est activé.'); } }, icon(isMuted() ? 'mute' : 'sound')),
     device.get('role') === 'eleve' && h('a', { class: 'icon', href: '#/reglages', 'aria-label': 'Réglages' }, icon('gear')));
 }
-function back() { const p = route.split('/'); location.hash = p[0] === 'soigner' ? '#/renards' : ['mots', 'orthographe', 'renards', 'series'].includes(p[0]) ? '#/' : p[0] === 'lecon' && p[2] ? `#/lecon/${p[1]}` : p[0] === 'lecon' && device.get('role') === 'eleve' ? '#/' : '#/cours'; }
+function back() { const p = route.split('/'); location.hash = p[0] === 'epreuve' ? (p[2] ? `#/epreuve/${p[1]}` : '#/') : p[0] === 'soigner' ? '#/renards' : ['mots', 'orthographe', 'renards', 'series'].includes(p[0]) ? '#/' : p[0] === 'lecon' && p[2] ? `#/lecon/${p[1]}` : p[0] === 'lecon' && device.get('role') === 'eleve' ? '#/' : '#/cours'; }
 
 function render(keepScroll) {
   const me = ++turn, alive = () => me === turn, y = scrollY;
@@ -45,7 +46,7 @@ function render(keepScroll) {
   if (!role) { top.replaceChildren(h('span', { class: 'brand' }, 'Révision')); return welcome(root, () => render()); }
   header();
   nav.replaceChildren(...NAV[role].map(([p, i, l]) => h('a', { href: '#/' + p, 'aria-current': a === p ? 'page' : null }, icon(i), h('span', {}, l))));
-  const views = { '': () => role === 'parent' ? dashboard(root) : home(root), cours: () => courses(root), mots: () => wordsView(root), orthographe: () => spellingView(root), ajouter: () => addView(root), relire: () => checkView(root, b, alive), document: () => docView(root, b), progres: () => progress(root), renards: () => foxesView(root), series: () => seriesView(root), soigner: () => healView(root), reglages: () => settings(root, alive), lecon: () => c ? stepView(root, b, c) : lessonView(root, b) };
+  const views = { '': () => role === 'parent' ? dashboard(root) : home(root), cours: () => courses(root), mots: () => wordsView(root), orthographe: () => spellingView(root), ajouter: () => addView(root), relire: () => checkView(root, b, alive), document: () => docView(root, b), progres: () => progress(root), renards: () => foxesView(root), series: () => seriesView(root), soigner: () => healView(root), epreuve: () => c === 'jouer' ? playGame(root, b) : gameView(root, b), reglages: () => settings(root, alive), lecon: () => c ? stepView(root, b, c) : lessonView(root, b) };
   const oops = e => { console.error(e); if (alive()) root.replaceChildren(h('h1', {}, 'Cet écran n’a pas pu s’afficher.'), h('p', {}, 'Les données sont conservées. Revenez à l’accueil et réessayez.'), btn('Retour à l’accueil', () => { location.hash = '#/'; render(); })); };
   try { Promise.resolve((views[a] ?? views[''])()).catch(oops); } catch (e) { oops(e); }
   scrollTo(0, keepScroll ? y : 0);

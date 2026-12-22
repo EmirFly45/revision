@@ -10,20 +10,21 @@ import { spellingWords, spellingItem, spellingSummary, spellLevels, spellable, I
 import { dayKey } from '../learn/plan.js';
 import { listenMini, isMuted, hasVoice } from '../learn/voice.js';
 import { lessons, stat, PARENT_NOTE } from './student.js';
+import { gameReport, statsSnapshot } from './games.js';
 
-const bookWords = () => wordsOf(lessons().filter(fromBook));
+export const bookWords = () => wordsOf(lessons().filter(fromBook));
 const wordList = words => h('ul', { class: 'words' }, words.map(v => h('li', {}, listenMini(v.word, 'en-GB'), v.emoji && h('span', { 'aria-hidden': 'true' }, v.emoji), h('span', {}, h('strong', { lang: 'en' }, v.word), h('small', {}, v.fr)))));
 
 /** Lance une série sur les mots choisis, puis montre les mots travaillés. */
 export function trainWords(root, picked, pool, endButtons) {
-  const trying = device.get('role') === 'parent', sessionId = uid(), box = h('div', {});
+  const trying = device.get('role') === 'parent', sessionId = uid(), box = h('div', {}), before = statsSnapshot();
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, box);
   runSeries(box, wordSeries(picked, pool, list('attempt'), { audio: !isMuted() && hasVoice('en-GB') }), {
     english: true, vocab: pool, reward: !trying,
     onAnswer: ({ item, correct, retry }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: item.audio ? 'ecoute' : item.type, correct, retry, mode: 'revision', sessionId }),
     onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'), endNote(end, sessionId), harvestNote(end.gained, end.cured),
-      h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), endButtons())),
+      h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked)), endButtons({ before })),
   });
 }
 
@@ -52,7 +53,7 @@ export function wordsView(root) {
   const picked = due.length + fresh.length ? [...due, ...fresh] : moreWords(words, attempts);
   add(root, h('h1', {}, 'Mes mots d’anglais'));
   if (words.length < 3) return add(root, h('p', { class: 'info' }, 'Ajoute d’abord une leçon d’anglais avec du vocabulaire.'));
-  trainWords(root, picked, words, () => btn('Retour à l’accueil', () => { location.hash = '#/'; }));
+  trainWords(root, picked, words, ({ before }) => gameReport('mots', { before, replay: () => { root.replaceChildren(); wordsView(root); } }));
 }
 
 /** Étape « Je m'entraîne sur les mots » d'une leçon. */
@@ -82,12 +83,12 @@ export function spellingView(root) {
   if (!picked.length) return add(root, h('p', { class: 'info' }, 'Il n’y a pas encore de mots à écrire.'));
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, h('p', { class: 'lead', lang: 'en' }, 'Look, listen, then spell the word. There is no timer.'));
-  const box = h('div', {}); add(root, box);
+  const box = h('div', {}), before = statsSnapshot(); add(root, box);
   runSeries(box, picked.map(v => spellingItem(v, attempts)), {
     english: true, vocab: words, reward: !trying,
     onAnswer: ({ item, correct, retry, hinted, wrote, rare }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: 'spell', correct, retry, hinted, wrote, rare, level: item.level, mode: 'revision', sessionId }),
     onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '✍️'), h('h2', {}, 'Bravo, tu as écrit tes mots !'), endNote(end, sessionId), harvestNote(end.gained, end.cured),
-      h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), btn('Retour à l’accueil', () => { location.hash = '#/'; }))),
+      h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked)), gameReport('ortho', { before, replay: () => { root.replaceChildren(); spellingView(root); } })),
   });
 }
 

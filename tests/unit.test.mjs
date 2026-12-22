@@ -431,3 +431,19 @@ test('orthographe : mots simples, syllabes puis lettres, miel seulement sans aid
   assert.equal(h.by.miel, 1); assert.equal(h.by.ecrire, 1);
   assert.equal(fedTotal({ miel: 1, ecrire: 1 }), 3, 'le miel compte double');
 });
+
+test('épreuves : niveaux et objectifs ne baissent jamais, aucune comparaison ni chrono', async () => {
+  const G = await import('../app/js/core/games.js');
+  const at = Date.now(), mk = (n, ok, extra = {}) => Array.from({ length: n }, (_, i) => ({ at: at - i * 1000, itemId: 'ortho:w' + i, format: 'spell', correct: ok, retry: false, sessionId: 's' + (i % 3), subject: 'en', ...extra }));
+  const good = mk(9, true, { rare: true }), withErrors = [...good, ...mk(20, false)];
+  const a = G.gameStats('ortho', good), b = G.gameStats('ortho', withErrors);
+  assert.equal(a.level.n, 2); assert.equal(b.level.n, a.level.n, 'les erreurs ne font pas baisser le niveau');
+  assert.ok(b.stars >= a.stars, 'les erreurs ne retirent pas d’étoile');
+  assert.deepEqual(G.milestone(2), { value: 2, target: 3, reached: 1, from: 1 });
+  assert.ok(G.playedToday('ortho', good)); assert.ok(!G.playedToday('phrases', good));
+  assert.equal(G.gameStats('parler', [], [{ at, n: 4 }, { at: at - 86400000, n: 4 }]).points, 8);
+  assert.equal(G.unlocked(5).length, 2);
+  assert.deepEqual(G.curve(good).map(p => p.rate), [100, 100, 100]);
+  const txt = JSON.stringify(G.GAMES) + (await import('node:fs')).readFileSync(new URL('../app/js/views/games.js', import.meta.url), 'utf8');
+  assert.ok(!/mieux que|des joueurs à|better than|\d+\s*ms\b|secondes? par/i.test(txt), 'pas de comparaison anxiogène ni de contrainte de vitesse');
+});

@@ -6,6 +6,7 @@ import { recording } from '../learn/recorded.js';
 import { STAGE_EN, SICK_EN, YUM, SOFT, GO, AR_WORDS, L, GUIDE_EN, spoken, rowLine, curedLine } from '../content/fox-lines.js';
 export { STAGE_EN, AR_WORDS };
 import { frenchToggle } from '../learn/exercises.js';
+import { refugeCard } from './games.js';
 import { FOODS, STAGES, GROWN, SPECIES, harvest, basket, fedTotal, village, changes, toHeal, sickLevel, HEALTH, healed } from '../core/foxes.js';
 
 const ID = 'renards';
@@ -87,7 +88,7 @@ export const gainLine = food => h('p', { class: 'gain' }, `+1 ${food.emoji} ${fo
 
 /** Ce qui est encore à soigner, d'après les réponses enregistrées. */
 export const health = () => { const n = toHeal(list('attempt')).length; return { n, level: sickLevel(n) }; };
-const current = () => village(fedTotal(fedOf())).at(-1);
+export const current = () => village(fedTotal(fedOf())).at(-1);
 
 /** Donne tout le panier au renard du moment. Renvoie ce qui a changé (renard qui grandit, renard qui arrive). */
 export async function feed() {
@@ -181,7 +182,7 @@ export function talk(pic, text, { slow = false, manual = false, silent = false }
 }
 
 /** Bulle en anglais : 🔊 réécouter, 🐢 lentement, 🇫🇷 traduction cachée. pic : le dessin qui « parle ». */
-function englishBubble(pic = null) {
+export function englishBubble(pic = null) {
   const node = h('div', { class: 'bubble', 'aria-live': 'polite' });
   const say = (en, fr, { auto = false } = {}) => {
     const text = [en[0], en[1] && !/^\+1 /.test(en[1]) ? en[1] : null].filter(Boolean);
@@ -387,6 +388,7 @@ export function foxesView(root) {
       })(),
       showGuide ? null : h('button', { type: 'button', class: 'btn soft', onclick: () => { showGuide = true; draw(); } }, '🎓 How to play, step by step'),
       healthCard(cur),
+      refugeCard(),
       h('section', { class: 'card' }, h('h2', {}, '🧺 Mon panier'),
         h('p', {}, b.total ? foods(b.by) : 'Ton panier est vide. Réponds juste à des questions pour récolter de la nourriture.'),
         isParent() ? h('p', { class: 'info' }, 'Sur le téléphone du parent, on regarde seulement. C’est l’élève qui donne à manger aux renards.')
