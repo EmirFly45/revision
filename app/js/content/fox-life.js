@@ -53,6 +53,15 @@ export function chapters(fox) {
   ];
 }
 
+// ---------- Le bilan du jour de chaque renard ----------
+export const TODAY = {
+  hurt: n => [`${n} is hurt. Please heal ${n}!`, `${n} est blessé. Soigne-le !`],
+  hungry: n => [`${n} is hungry. Please feed ${n}!`, `${n} a faim. Donne-lui à manger !`],
+  wants: n => [`${n} wants food. Play a game to get some!`, `${n} voudrait manger. Joue à une épreuve pour gagner à manger !`],
+  happy: n => [`${n} is happy today!`, `${n} est content aujourd’hui !`],
+  star: n => [`${n} is a Star Fox. ⭐`, `${n} est un renard étoilé. ⭐`],
+};
+
 // ---------- Le but du jeu, en anglais d'abord, l'aide en français ensuite ----------
 export const GOAL = [
   ['🎯', 'Your goal: help your foxes grow up. Make each fox a Star Fox and collect all six foxes!', 'Ton but : aider tes renards à grandir. Fais de chaque renard un Renard étoilé et collectionne les six renards !'],
@@ -95,6 +104,7 @@ export const moodById = id => MOODS.find(m => m.id === id) ?? null;
 /** Tout ce que la voix doit enregistrer. */
 export function lifeLines() {
   const out = [];
+  for (const sp of SPECIES) for (const f of Object.values(TODAY)) out.push(f(LIFE[sp.id].nick)[0]);
   for (const lv of INJURIES) for (const x of lv) out.push(x.en);
   for (const sp of SPECIES) for (const c of chapters(sp)) out.push(c.en);
   for (const m of MOODS) { out.push(m.reply[0]); for (const f of m.feelings) out.push(f[2]); }

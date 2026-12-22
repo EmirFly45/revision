@@ -1,13 +1,13 @@
 // Écrans de l'univers des renards : la tanière de l'élève, le petit rappel de l'accueil et le suivi du parent.
 import { h, s, add, btn, bar, accordion, plural, toast } from '../core/ui.js';
-import { nickOf, injuryOf, chapters, GOAL } from '../content/fox-life.js';
+import { nickOf, injuryOf, chapters, GOAL, TODAY } from '../content/fox-life.js';
 import { list, get, save, device } from '../core/store.js';
 import { speak, isMuted, hasVoice, listen, listenMini } from '../learn/voice.js';
 import { recording } from '../learn/recorded.js';
 import { STAGE_EN, SICK_EN, YUM, SOFT, GO, AR_WORDS, L, GUIDE_EN, spoken, rowLine, curedLine } from '../content/fox-lines.js';
 export { STAGE_EN, AR_WORDS };
 import { frenchToggle } from '../learn/exercises.js';
-import { refugeCard } from './games.js';
+import { refugeCard, nextGame } from './games.js';
 import { FOODS, STAGES, GROWN, SPECIES, harvest, basket, fedTotal, village, changes, toHeal, sickLevel, HEALTH, healed } from '../core/foxes.js';
 
 const ID = 'renards';
@@ -122,6 +122,40 @@ export function harvestNote(gained, cured = 0) {
       h('a', { class: 'btn soft small', href: '#/renards' }, '🦊 Voir ma tanière')));
   }, 'big-btn');
   return add(box, give);
+}
+
+/** Bilan du jour sur l'accueil : l'état de chaque renard et ce qu'il faut faire pour lui aujourd'hui. Anglais d'abord. */
+export function foxReport() {
+  if (isParent()) return null;
+  const box = h('section', { class: 'card fox-report foxcard', 'aria-label': 'Mes renards aujourd’hui' });
+  const draw = (news = []) => {
+    const fed = fedOf(), foxes = village(fedTotal(fed)), cur = foxes.at(-1), hl = health(), b = basket(harvest(list('attempt')), fed), nick = nickOf(cur);
+    const lines = [hl.level ? TODAY.hurt(nick) : null, b.total ? TODAY.hungry(nick) : null].filter(Boolean);
+    if (!lines.length) lines.push(nextGame() ? TODAY.wants(nick) : TODAY.happy(nick));
+    const pic = h('div', { class: 'buddy-fox' }, foxSvg(cur, { sick: hl.level, awake: true })), bubble = englishBubble(pic);
+    bubble.say(lines.slice(0, 2).map(l => l[0]), lines.slice(0, 2).map(l => l[1]));
+    const g = nextGame();
+    const actions = [
+      hl.level ? h('a', { class: 'btn big-btn', href: '#/soigner' }, `🩹 Heal ${nick}`, h('small', {}, ' · Soigner')) : null,
+      b.total ? btn(`🍽️ Feed ${nick} · Donner à manger`, async () => { const n = await feed(); draw(n); }, hl.level ? 'soft' : 'big-btn') : null,
+      !hl.level && !b.total && g ? h('a', { class: 'btn soft', href: `#/epreuve/${g.id}` }, `🎮 Play ${g.en}`, h('small', {}, ' · Jouer')) : null,
+    ].filter(Boolean);
+    const older = foxes.slice(0, -1).reverse().slice(0, 4);
+    const state = hl.level && b.total ? '🩹🍽️' : hl.level ? '🩹' : b.total ? '🍽️' : '💚';
+    box.replaceChildren();
+    add(box, h('h2', { lang: 'en' }, '🦊 My foxes today', h('small', {}, ' · Mes renards aujourd’hui')),
+      news.length ? h('p', { class: 'big-news', 'aria-live': 'polite' }, news.map(newsLine).join(' ')) : null,
+      h('div', { class: 'buddy' }, pic, bubble.node),
+      h('ul', { class: 'fox-rows' },
+        h('li', {}, h('span', { class: 'mini-fox', 'aria-hidden': 'true' }, foxSvg(cur, { sick: hl.level })), h('span', {}, h('strong', {}, nick), h('small', {}, ` ${cur.name.toLowerCase()}, ${cur.stageName.toLowerCase()}`)), h('span', { class: 'fox-state', 'aria-label': lines.map(l => l[1]).join(' ') }, state)),
+        older.map(f => h('li', {}, h('span', { class: 'mini-fox', 'aria-hidden': 'true' }, foxSvg(f)), h('span', {}, h('strong', {}, nickOf(f)), h('small', {}, ` ${f.name.toLowerCase()}`)), h('span', { class: 'fox-state', lang: 'en' }, '⭐ Star Fox'))),
+        foxes.length > 5 ? h('li', { class: 'hint' }, `+ ${foxes.length - 5} renards étoilés dans ta tanière`) : null),
+      h('div', { class: 'fox-actions' }, actions),
+      guideSeen() ? null : h('a', { class: 'btn soft', href: '#/renards' }, '🎓 How to play', h('small', {}, ' · Touche ici pour découvrir comment jouer avec ton renard')),
+      h('a', { class: 'linkish', href: '#/renards' }, 'See all my foxes · Voir tous mes renards'));
+  };
+  draw();
+  return box;
 }
 
 /** Carte de l'accueil. */

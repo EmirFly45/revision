@@ -1,4 +1,5 @@
 import { parentMood } from './mood.js';
+import { parentGoal } from './goal.js';
 import { h, add, s, accordion, btn, plural, fmtDate } from '../core/ui.js';
 import { list, get, remove } from '../core/store.js';
 import { SUBJECTS } from '../content/subjects.js';
@@ -36,7 +37,7 @@ export function dashboard(root) {
     if (mine.length) { const ev = evolution(mine); add(root, h('section', { class: 'card' }, h('div', { class: 'row tight' }, badge(sub.id), trend(ev)), h('p', {}, explain(ev)))); }
   }
 
-  add(root, notesSection(true), parentWords(), parentSpelling(), seriesSection({ parent: true }), parentMood(), parentGames(), parentFoxes());
+  add(root, notesSection(true), parentWords(), parentSpelling(), seriesSection({ parent: true }), parentGoal(), parentMood(), parentGames(), parentFoxes());
 
   const weak = toReview(attempts.filter(a => a.subject !== 'en' || !a.lessonId.startsWith('lecon-'))); // en anglais, seulement le livre
   add(root, h('h2', {}, 'Points à revoir'), weak.length ? h('ul', { class: 'list' }, weak.slice(0, 8).map(n => h('li', {}, badge(n.subject), h('strong', {}, n.notion), h('span', {}, `${plural(n.correct, 'réponse correcte', 'réponses correctes')} sur les ${n.total} dernières. Leçon : ${n.lessonTitle}.`))))

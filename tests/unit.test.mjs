@@ -463,3 +463,21 @@ test('vie des renards et humeur du jour', async () => {
   const all = JSON.stringify([INJURIES, MOODS, SPECIES.map(chapters)]);
   assert.ok(!/a (little )?cold\b|rhume|mieux que|better than|sang|blood|mort|dead/i.test(all), 'ni rhume, ni comparaison, ni détail effrayant');
 });
+
+test('objectif des vacances : terminer l’Unit 1', async () => {
+  const { goalProgress, daysLeft, perDay } = await import('../app/js/core/goals.js');
+  const { fullLesson } = await import('../app/js/learn/generator.js');
+  const goal = { preset: 'unit1', until: '2027-01-03' };
+  const empty = goalProgress(goal, [], fullLesson);
+  assert.equal(empty.lessons.length, 15); assert.equal(empty.done, 0); assert.ok(empty.total > 200); assert.equal(empty.next.id, 'en1-u1-presenter');
+  const { ENGLISH1 } = await import('../app/js/content/english1.js');
+  const first = fullLesson(ENGLISH1[0]).items, at = Date.now();
+  const tries = [...first.map(i => ({ itemId: i.id, correct: true, at })), { itemId: first[0].id, correct: false, at }];
+  const p = goalProgress(goal, tries, fullLesson);
+  assert.equal(p.finishedLessons, 1, 'une leçon finie quand chaque question a été réussie une fois, même après une erreur');
+  assert.notEqual(p.next.id, 'en1-u1-presenter');
+  assert.equal(goalProgress({ preset: 'inconnu' }, [], fullLesson), null);
+  assert.equal(daysLeft('2027-01-03', new Date('2027-01-03T09:00').getTime()), 1, 'le dernier jour compte');
+  assert.equal(daysLeft('2027-01-03', new Date('2027-01-05T09:00').getTime()), 0, 'jamais négatif');
+  assert.equal(perDay(100, 10), 10); assert.equal(perDay(5, 0), 5); assert.equal(perDay(0, 3), 0);
+});

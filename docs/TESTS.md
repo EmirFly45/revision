@@ -83,5 +83,8 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 61 | Journal du renard | Ouvrir « Mes renards » | « La vie de Rusty » : un chapitre par stade, les suivants sont verrouillés ; chaque chapitre s’écoute en anglais, normal ou lentement |
 | 62 | Question lue toute seule | Lancer une série en anglais | Le renard parle, puis la question est lue une fois ; jamais les réponses ; pas de lecture quand il faut écouter un mot ; réglage « Lire la question en anglais » dans « Mes renards » |
 | 63 | But du jeu des renards | Ouvrir « Mes renards » | « The goal of the game » tout en haut : 6 étapes en anglais, chacune s’écoute ; « Aide en français » donne la traduction |
+| 64 | Bouton Start | Ouvrir l’accueil (élève) | Un gros bouton blanc « ▶ Start · Commencer : … » en haut lance tout de suite la prochaine épreuve du jour ; « Continue » quand une épreuve est déjà faite ; « Play again » quand tout est fait |
+| 65 | Mes renards aujourd’hui | Ouvrir l’accueil avec une question ratée et un panier plein | Le renard dit en anglais ce qu’il faut faire (« Rusty is hurt. Please heal Rusty! », « … is hungry ») ; boutons « Heal » et « Feed » ; les renards étoilés sont listés ; donner à manger se fait sans quitter l’accueil |
+| 66 | Objectif des vacances | Parent : « Objectif fixé à l’élève », Terminer l’Unit 1, pour le 3 janvier, « Fixer cet objectif » ; puis accueil élève | L’élève voit « Holiday goal: Finish Unit 1 », questions réussies, leçons terminées, jours restants, réponses par jour, « Next lesson » ; le parent voit chaque leçon (✅, 🟡, ⬜) ; l’objectif passe par la synchro |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

@@ -68,7 +68,15 @@ export function dailyHero() {
     h('div', { class: 'hero-chips' },
       h('a', { class: 'hchip', href: '#/series' }, `🐾 ${st.current ? plural(st.current, 'jour', 'jours') + ' de suite' : 'Commence ta suite'}`),
       h('span', { class: 'hchip', role: 'img', 'aria-label': `Énergie du renard : ${en.have} sur ${en.max}` }, '⚡', h('span', { class: 'cells', 'aria-hidden': 'true' }, Array.from({ length: en.max }, (_, i) => h('i', { class: i < en.have ? 'on' : '' })))),
-      h('a', { class: 'hchip', href: '#/renards' }, `⭐ ${plural(stars, 'étoile', 'étoiles')}`)));
+      h('a', { class: 'hchip', href: '#/renards' }, `⭐ ${plural(stars, 'étoile', 'étoiles')}`)),
+    startButton(games));
+}
+
+/** Le gros bouton du haut, comme « Commencer » : il lance tout de suite la prochaine épreuve du jour. */
+function startButton(games) {
+  const g = nextGame();
+  if (g) return h('a', { class: 'hero-start', href: '#/' + playRoute(g) }, `▶ ${games.some(x => doneToday(x.id)) ? 'Continue' : 'Start'}`, h('small', {}, ` · ${games.some(x => doneToday(x.id)) ? 'Continuer' : 'Commencer'} : ${g.en}`));
+  return games.length ? h('a', { class: 'hero-start', href: `#/epreuve/${games[0].id}` }, '🔁 Play again', h('small', {}, ' · Rejouer')) : null;
 }
 
 export function dailyTraining() {
