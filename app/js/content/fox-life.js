@@ -67,7 +67,7 @@ export const GOAL = [
 export const MOODS = [
   { id: 'bien', icon: '😄', fr: 'Bien', en: 'Good', reply: ['Great! I’m happy for you! 😄', 'Super ! Je suis content pour toi !'],
     feelings: [['😊', 'content', 'happy'], ['😌', 'calme', 'calm'], ['💪', 'fier', 'proud'], ['⚡', 'plein d’énergie', 'full of energy']] },
-  { id: 'moyen', icon: '😐', fr: 'Moyen', en: 'Moyen', reply: ['Thank you for telling me. Why? You can choose an answer.', 'Merci de me le dire. Pourquoi ? Tu peux choisir une réponse.'],
+  { id: 'moyen', icon: '😐', fr: 'Moyen', en: 'Okay', reply: ['Thank you for telling me. Why? You can choose an answer.', 'Merci de me le dire. Pourquoi ? Tu peux choisir une réponse.'],
     feelings: [['😴', 'fatigué', 'tired'], ['🥱', 'ennuyé', 'bored'], ['😬', 'stressé', 'nervous'], ['🤷', 'je ne sais pas', 'I don’t know']] },
   { id: 'pasbien', icon: '😟', fr: 'Pas bien', en: 'Not good', reply: ['Thank you for telling me. I’m here with you. 🤗 Why? You can choose an answer.', 'Merci de me le dire. Je suis là avec toi. Pourquoi ? Tu peux choisir une réponse.'],
     feelings: [['😢', 'triste', 'sad'], ['😠', 'en colère', 'angry'], ['😟', 'inquiet', 'worried'], ['🤕', 'j’ai mal', 'hurt']] },
