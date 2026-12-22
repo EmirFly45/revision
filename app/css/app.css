@@ -318,3 +318,4 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .guide .demo-grow .journey li:nth-child(2) { animation-delay: .3s; } .guide .demo-grow .journey li:nth-child(3) { animation-delay: .6s; } .guide .demo-grow .journey li:nth-child(4) { animation-delay: .9s; } .guide .demo-grow .journey li:nth-child(5) { animation-delay: 1.2s; }
 .guide .d-pop { animation: evolve 1.6s ease .4s both; }
 .guide .heal { animation: heal 1.2s ease; }
+.arabic { font-family: "Geeza Pro", "Noto Naskh Arabic", "Arial", sans-serif; font-weight: 400; font-size: 1.1em; unicode-bidi: isolate; white-space: nowrap; }

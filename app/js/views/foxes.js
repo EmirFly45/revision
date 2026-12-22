@@ -143,6 +143,10 @@ export const setFoxVoice = on => device.set(VOICE, !!on);
 // Écrits comme on les dit à la maison ; la voix anglaise les lit avec l'orthographe la plus proche du son.
 const ARABIC = 'foxArabic';
 export const arabicOn = () => device.get(ARABIC) !== false;
+const READQ = 'lireQuestion';
+/** Réglage : la question en anglais est lue toute seule, juste après la phrase du renard. */
+export const readQuestionOn = () => device.get(READQ) !== false;
+export const setReadQuestion = on => device.set(READQ, !!on);
 export const setArabic = on => device.set(ARABIC, !!on);
 const thanksFr = () => arabicOn() ? '« Chokran » veut dire merci.' : '';
 
@@ -162,35 +166,45 @@ function meal(bubble, en, fr) {
  * Lecture automatique seulement si la voix du renard est activée et le son ouvert ; sinon il « parle » en silence.
  * Un toucher sur 🔊 ou 🐢 lit toujours la phrase.
  */
-export function talk(pic, text, { slow = false, manual = false, silent = false } = {}) {
-  if (!pic) return;
+export function talk(pic, text, { slow = false, manual = false, silent = false, after = null } = {}) {
+  if (!pic) return after?.();
   // Une bulle peut avoir deux phrases : chacune a son enregistrement, lues l'une après l'autre.
   const parts = [text].flat().map(spoken).filter(x => /\p{L}/u.test(x)), n = parts.join(' ').split(' ').length;
   pic.classList.remove('talking'); void pic.offsetWidth; pic.classList.add('talking');
   let guess = setTimeout(() => pic.classList.remove('talking'), Math.min(9000, 600 + n * (slow ? 560 : 340)));
   const natural = parts.every(p => recording(p, 'en-GB')); // voix naturelle enregistrée à l'avance
-  if (!parts.length || (!manual && (silent || !foxVoiceOn() || isMuted() || (!natural && !hasVoice('en-GB'))))) return;
+  if (!parts.length || (!manual && (silent || !foxVoiceOn() || isMuted() || (!natural && !hasVoice('en-GB'))))) return after?.();
   const me = (pic.talkTurn = (pic.talkTurn ?? 0) + 1);
   const next = i => speak(parts[i], 'en-GB', slow, ok => {
     if (me !== pic.talkTurn) return;
     if (ok && i + 1 < parts.length) return next(i + 1);
     // Voix lue jusqu'au bout : la bouche s'arrête avec elle. Voix interrompue ou absente : la bouche finit son temps prévu.
-    if (ok) { clearTimeout(guess); pic.classList.remove('talking'); }
+    if (ok) { clearTimeout(guess); pic.classList.remove('talking'); after?.(); }
   });
   next(0);
+}
+
+/** L'écriture arabe, de droite à gauche, entre parenthèses : Mehdi voit que c'est un mot arabe. */
+const arabicScript = ar => h('span', { class: 'arabic', lang: 'ar', dir: 'rtl' }, `(${ar})`);
+/** Ajoute l'écriture arabe après chaque mot arabe d'une phrase (affichage seulement : la voix lit la phrase sans elle). */
+export function withArabic(text) {
+  if (!arabicOn() || !text) return text;
+  const re = new RegExp(`(${AR_WORDS.map(w => w.word).join('|')})`, 'g');
+  return text.split(re).map((p, i) => i % 2 ? [p, ' ', arabicScript(AR_WORDS.find(w => w.word === p).ar)] : p);
 }
 
 /** Bulle en anglais : 🔊 réécouter, 🐢 lentement, 🇫🇷 traduction cachée. pic : le dessin qui « parle ». */
 function englishBubble(pic = null) {
   const node = h('div', { class: 'bubble', 'aria-live': 'polite' });
-  const say = (en, fr, { auto = false } = {}) => {
+  const say = (en, fr, { auto = false, after = null } = {}) => {
     const text = [en[0], en[1] && !/^\+1 /.test(en[1]) ? en[1] : null].filter(Boolean);
-    const frLine = h('span', { class: 'bubble-fr', hidden: true }, fr.filter(Boolean).join(' '));
+    const frLine = h('span', { class: 'bubble-fr', hidden: true }, withArabic(fr.filter(Boolean).join(' ')));
     const flag = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Traduire en français', 'aria-expanded': 'false', onclick: () => { frLine.hidden = !frLine.hidden; flag.setAttribute('aria-expanded', String(!frLine.hidden)); } }, '🇫🇷');
     const ear = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Écouter le renard', onclick: () => talk(pic, text, { manual: true }) }, '🔊');
     const slow = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Écouter le renard lentement', onclick: () => talk(pic, text, { manual: true, slow: true }) }, '🐢');
-    node.replaceChildren(h('span', { lang: 'en' }, en[0]), en[1] ? h('span', { class: 'bubble-extra', lang: 'en' }, en[1]) : '', h('span', { class: 'bubble-tools' }, ear, slow, flag), frLine);
-    if (pic) talk(pic, text, { silent: !auto }); // la bouche bouge aussi quand le renard parle en silence
+    node.replaceChildren(h('span', { lang: 'en' }, withArabic(en[0])), en[1] ? h('span', { class: 'bubble-extra', lang: 'en' }, withArabic(en[1])) : '', h('span', { class: 'bubble-tools' }, ear, slow, flag), frLine);
+    if (pic) talk(pic, text, { silent: !auto, after }); // la bouche bouge aussi quand le renard parle en silence
+    else after?.();
   };
   return { node, say };
 }
@@ -207,15 +221,16 @@ export function companion(active = true) {
   let row = 0, cured = 0, k = 0;
   const draw = () => pic.replaceChildren(foxSvg(fox, { sick: sickLevel(sick.size), awake: true }));
   const play = cls => { pic.classList.remove('hop', 'tilt', 'heal'); void pic.offsetWidth; pic.classList.add(cls); };
-  let auto = false; // avant une question, le renard parle en silence : sa voix ne couvre pas la consigne
-  const say = (a, b = null) => bubble.say([a[0], b?.[0]], [a[1], b?.[1]], { auto });
+  let auto = false; // le renard parle à voix haute, sauf avant une question où il faut écouter un mot
+  let then = null; // ce qui suit la phrase du renard : la lecture de la question
+  const say = (a, b = null) => { const after = then; then = null; bubble.say([a[0], b?.[0]], [a[1], b?.[1]], { auto, after }); };
   draw();
   return {
     node,
     get cured() { return cured; },
     /** Avant chaque question. */
-    start(i, n, retry) {
-      k++; auto = false;
+    start(i, n, retry, item = null, after = null) {
+      k++; auto = !item?.audio; then = after; // à chaque nouvelle question, le renard parle anglais ; il se tait seulement si la question fait écouter un mot
       const lvl = sickLevel(sick.size);
       if (i === 0) return say([L.hello(fox.en ?? 'fox'), `Salut ! Je suis ton renard (${fox.name}). On le fait ensemble !`],
         lvl ? [L.sickHint(lvl), `${HEALTH[lvl]}. Réussis une question manquée pour me soigner.`] : null);
@@ -266,13 +281,19 @@ export function voiceToggle() {
   return h('label', { class: 'pick' }, box, h('span', {}, '🦊 Voix du renard', h('small', {}, 'Le renard lit ses phrases en anglais après chaque réponse. Le bouton haut-parleur en haut coupe tous les sons.')));
 }
 
+/** Réglage : lire la question en anglais toute seule. */
+export function readToggle() {
+  const box = h('input', { type: 'checkbox', checked: readQuestionOn(), onchange: () => { setReadQuestion(box.checked); toast(box.checked ? 'La question sera lue toute seule.' : 'Touche « Écouter la question » pour l’entendre.'); } });
+  return h('label', { class: 'pick' }, box, h('span', {}, '📖 Lire la question en anglais', h('small', {}, 'Juste après le renard, la question est lue une fois. Les réponses ne sont jamais lues.')));
+}
+
 /** Les mots arabes du renard : ce qu'ils veulent dire, avec un bouton pour les entendre, et le réglage. */
 export function arabicCard() {
   const box = h('input', { type: 'checkbox', checked: arabicOn(), onchange: () => { setArabic(box.checked); toast(box.checked ? 'Le renard dit ses mots arabes.' : 'Le renard parle seulement anglais.'); } });
   return h('section', { class: 'card' }, h('h2', {}, '🌙 Les mots arabes du renard'),
     h('p', { class: 'hint' }, 'En plus de l’anglais, le renard dit quelques mots en arabe.'),
     h('ul', { class: 'words' }, AR_WORDS.map(w => h('li', {}, h('button', { type: 'button', class: 'chip mini', 'aria-label': `Écouter : ${w.word}`, onclick: () => speak(w.say, 'en-GB') }, '🔊'),
-      h('span', {}, h('strong', {}, w.word), h('small', {}, `${w.fr}. ${w.when}`))))),
+      h('span', {}, h('strong', {}, w.word, ' ', arabicScript(w.ar)), h('small', {}, `${w.fr}. ${w.when}`))))),
     h('label', { class: 'pick' }, box, h('span', {}, 'Le renard dit ses mots arabes')));
 }
 
@@ -397,7 +418,7 @@ export function foxesView(root) {
         h('div', { class: 'den' }, h('figure', {}, foxSvg({ ...nextSp, stage: 0 }, { locked: true }), h('figcaption', {}, `Quand ${cur.name} sera un Renard étoilé, un nouveau renard arrivera : ${nextSp.name}.`)))),
       rulesCard(),
       arabicCard(),
-      voiceToggle());
+      voiceToggle(), readToggle());
     scrollTo(0, 0);
   };
   draw();
