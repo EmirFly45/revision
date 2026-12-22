@@ -151,7 +151,7 @@ export function foxReport() {
         older.map(f => h('li', {}, h('span', { class: 'mini-fox', 'aria-hidden': 'true' }, foxSvg(f)), h('span', {}, h('strong', {}, nickOf(f)), h('small', {}, ` ${f.name.toLowerCase()}`)), h('span', { class: 'fox-state', lang: 'en' }, '⭐ Star Fox'))),
         foxes.length > 5 ? h('li', { class: 'hint' }, `+ ${foxes.length - 5} renards étoilés dans ta tanière`) : null),
       h('div', { class: 'fox-actions' }, actions),
-      guideSeen() ? null : h('a', { class: 'btn soft', href: '#/renards' }, '🎓 How to play', h('small', {}, ' · Touche ici pour découvrir comment jouer avec ton renard')),
+      guideSeen() ? null : h('a', { class: 'btn soft', href: '#/renards' }, '🎓 How to play', h('small', {}, ' · Comment jouer')),
       h('a', { class: 'linkish', href: '#/renards' }, 'See all my foxes · Voir tous mes renards'));
   };
   draw();

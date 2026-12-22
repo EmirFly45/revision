@@ -2,7 +2,7 @@
 // et le bilan de fin de séance. Aucun chrono, aucune comparaison avec d'autres joueurs, rien ne se perd.
 import { h, s, add, btn, bar, accordion, plural } from '../core/ui.js';
 import { list, get, save, uid, device } from '../core/store.js';
-import { GAMES, gameById, gameStats, playedToday, totalStars, energy, unlocked, nextAccessory, ACCESSORIES, levelOf, LEVELS, curve } from '../core/games.js';
+import { GAMES, ofGame, gameById, gameStats, playedToday, totalStars, energy, unlocked, nextAccessory, ACCESSORIES, levelOf, LEVELS, curve } from '../core/games.js';
 import { streak } from '../core/foxes.js';
 import { evolution, skillOf, counted } from '../core/score.js';
 import { L } from '../content/fox-lines.js';
@@ -279,7 +279,7 @@ export function gameReport(id, { before = null, replay } = {}) {
   else if (up) b.say([L.levelUp], ['Niveau supérieur ! Bravo !'], { auto: true });
   else if (!next) b.say([L.dayDone], ['Tu as fait toutes tes épreuves aujourd’hui. Je suis très fier de toi !'], { auto: true });
   else b.say([L.replay], ['Bon travail ! Tu veux rejouer ?'], { auto: true });
-  const mine = id === 'parler' ? [] : list('attempt').filter(a => ({ mots: x => x.itemId?.startsWith('mot:'), ortho: x => x.itemId?.startsWith('ortho:'), phrases: x => x.format === 'order', prepa: x => x.mode === 'preparation' })[id]?.(a));
+  const mine = id === 'parler' ? [] : ofGame(id, list('attempt'));
   const stars = after.stars, na = nextAccessory(stars);
   return h('div', { class: 'report' },
     h('section', { class: `report-head g-${id}` }, h('h2', {}, `${g.icon} Bilan · `, h('span', { lang: 'en' }, g.en)),
