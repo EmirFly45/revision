@@ -76,5 +76,6 @@ Ouvrez http://localhost:8787 (parent) et http://127.0.0.1:8787 (élève). Dans *
 | 54 | Bilan de fin de séance | Finir une épreuve | Courbe des séances (chiffres dans « Voir les chiffres »), semaine, niveau et objectifs, évolution par compétence comparée à soi seulement, « Rejouer » et « Suivant » ; jamais de comparaison avec d’autres joueurs ni de chrono |
 | 55 | Refuge | Ouvrir « Mes renards » | Carte « Mon refuge » : énergie du jour, étoiles et accessoires débloqués ; une erreur ne retire rien |
 | 56 | Le renard parle à chaque question | Lancer une série (son activé, voix du renard activée) | À chaque nouvelle question, le renard dit sa phrase en anglais à voix haute, sans toucher 🔊 ; il se tait seulement avant une question où il faut écouter un mot |
+| 57 | Écriture arabe | Donner à manger au renard (mots arabes activés) ; ouvrir « Les mots arabes du renard » | « Chokran (شكرا) », « Bismillah (بسم الله) », « Alhamdoulillah (الحمد لله) » : l’écriture arabe est entre parenthèses, de droite à gauche ; la voix lit seulement le mot |
 
 Le plus utile reste d'observer une séance de 10 minutes sans intervenir, puis de noter les consignes qu'il relit plusieurs fois et les écrans où il hésite.

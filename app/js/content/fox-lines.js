@@ -12,9 +12,9 @@ export const GO = [['Your turn! Take your time.', 'À toi ! Prends ton temps.'],
 
 /** Les mots arabes : écrits comme à la maison ; « say » est l'écriture que la voix anglaise prononce bien. */
 export const AR_WORDS = [
-  { word: 'Chokran', say: 'Shukran', fr: 'merci', when: 'Le renard le dit pour remercier.' },
-  { word: 'Bismillah', say: 'Bismillah', fr: 'au nom de Dieu', when: 'Le renard le dit avant de manger.' },
-  { word: 'Alhamdoulillah', say: 'Alhamdulillah', fr: 'louange à Dieu', when: 'Le renard le dit quand il a fini de manger, ou pour dire qu’il va bien.' },
+  { word: 'Chokran', ar: 'شكرا', say: 'Shukran', fr: 'merci', when: 'Le renard le dit pour remercier.' },
+  { word: 'Bismillah', ar: 'بسم الله', say: 'Bismillah', fr: 'au nom de Dieu', when: 'Le renard le dit avant de manger.' },
+  { word: 'Alhamdoulillah', ar: 'الحمد لله', say: 'Alhamdulillah', fr: 'louange à Dieu', when: 'Le renard le dit quand il a fini de manger, ou pour dire qu’il va bien.' },
 ];
 const thanks = ar => ar ? 'Chokran' : 'Thank you';
 
@@ -68,7 +68,7 @@ export const rowLine = n => n <= MAX_ROW ? L.row(n) : 'So many right answers in 
 export const curedLine = (n, ar) => n <= MAX_CURED ? L.cured(n, ar) : `🩺 You made me better so many times. ${thanks(ar)}, doctor!`;
 
 /** Ce que la voix lit : sans emoji, sans « +1 … », les mots arabes écrits pour être bien prononcés. */
-export const spoken = text => AR_WORDS.reduce((x, w) => x.split(w.word).join(w.say), text ?? '')
+export const spoken = text => AR_WORDS.reduce((x, w) => x.split(w.word).join(w.say), (text ?? '').replace(/\s*\([\u0600-\u06FF\s]+\)/gu, ''))
   .replace(/\+1 .*$/u, '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
 
 /** Toutes les phrases que le renard peut dire, telles que la voix les lit. */

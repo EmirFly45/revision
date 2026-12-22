@@ -391,3 +391,4 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .toys-grid li { display: grid; gap: .1rem; padding: .4rem .2rem; border-radius: 14px; background: var(--doux); } .toys-grid .toy { font-size: 1.8rem; } .toys-grid small { font-size: .8rem; line-height: 1.2; }
 .toys-grid .got { background: var(--ok-fond); }
 @media (prefers-reduced-motion: no-preference) { .game-row.next .g-tile { animation: nod 2.4s ease-in-out infinite; } }
+.arabic { font-family: "Geeza Pro", "Noto Naskh Arabic", "Arial", sans-serif; font-weight: 400; font-size: 1.1em; unicode-bidi: isolate; white-space: nowrap; }

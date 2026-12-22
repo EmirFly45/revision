@@ -181,16 +181,25 @@ export function talk(pic, text, { slow = false, manual = false, silent = false }
   next(0);
 }
 
+/** L'écriture arabe, de droite à gauche, entre parenthèses : Mehdi voit que c'est un mot arabe. */
+const arabicScript = ar => h('span', { class: 'arabic', lang: 'ar', dir: 'rtl' }, `(${ar})`);
+/** Ajoute l'écriture arabe après chaque mot arabe d'une phrase (affichage seulement : la voix lit la phrase sans elle). */
+export function withArabic(text) {
+  if (!arabicOn() || !text) return text;
+  const re = new RegExp(`(${AR_WORDS.map(w => w.word).join('|')})`, 'g');
+  return text.split(re).map((p, i) => i % 2 ? [p, ' ', arabicScript(AR_WORDS.find(w => w.word === p).ar)] : p);
+}
+
 /** Bulle en anglais : 🔊 réécouter, 🐢 lentement, 🇫🇷 traduction cachée. pic : le dessin qui « parle ». */
 export function englishBubble(pic = null) {
   const node = h('div', { class: 'bubble', 'aria-live': 'polite' });
   const say = (en, fr, { auto = false } = {}) => {
     const text = [en[0], en[1] && !/^\+1 /.test(en[1]) ? en[1] : null].filter(Boolean);
-    const frLine = h('span', { class: 'bubble-fr', hidden: true }, fr.filter(Boolean).join(' '));
+    const frLine = h('span', { class: 'bubble-fr', hidden: true }, withArabic(fr.filter(Boolean).join(' ')));
     const flag = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Traduire en français', 'aria-expanded': 'false', onclick: () => { frLine.hidden = !frLine.hidden; flag.setAttribute('aria-expanded', String(!frLine.hidden)); } }, '🇫🇷');
     const ear = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Écouter le renard', onclick: () => talk(pic, text, { manual: true }) }, '🔊');
     const slow = h('button', { type: 'button', class: 'chip tiny', 'aria-label': 'Écouter le renard lentement', onclick: () => talk(pic, text, { manual: true, slow: true }) }, '🐢');
-    node.replaceChildren(h('span', { lang: 'en' }, en[0]), en[1] ? h('span', { class: 'bubble-extra', lang: 'en' }, en[1]) : '', h('span', { class: 'bubble-tools' }, ear, slow, flag), frLine);
+    node.replaceChildren(h('span', { lang: 'en' }, withArabic(en[0])), en[1] ? h('span', { class: 'bubble-extra', lang: 'en' }, withArabic(en[1])) : '', h('span', { class: 'bubble-tools' }, ear, slow, flag), frLine);
     if (pic) talk(pic, text, { silent: !auto }); // la bouche bouge aussi quand le renard parle en silence
   };
   return { node, say };
@@ -273,7 +282,7 @@ export function arabicCard() {
   return h('section', { class: 'card' }, h('h2', {}, '🌙 Les mots arabes du renard'),
     h('p', { class: 'hint' }, 'En plus de l’anglais, le renard dit quelques mots en arabe.'),
     h('ul', { class: 'words' }, AR_WORDS.map(w => h('li', {}, h('button', { type: 'button', class: 'chip mini', 'aria-label': `Écouter : ${w.word}`, onclick: () => speak(w.say, 'en-GB') }, '🔊'),
-      h('span', {}, h('strong', {}, w.word), h('small', {}, `${w.fr}. ${w.when}`))))),
+      h('span', {}, h('strong', {}, w.word, ' ', arabicScript(w.ar)), h('small', {}, `${w.fr}. ${w.when}`))))),
     h('label', { class: 'pick' }, box, h('span', {}, 'Le renard dit ses mots arabes')));
 }
 
