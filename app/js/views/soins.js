@@ -24,7 +24,7 @@ export function healable(attempts = list('attempt')) {
   const sick = toHeal(attempts);
   if (!sick.length) return [];
   const ids = new Set(sick.map(a => a.itemId)), ok = new Set();
-  for (const raw of lessons()) for (const it of fullLesson(raw).items ?? []) if (ids.has(it.id)) ok.add(it.id);
+  for (const raw of lessons().filter(l => !l.example)) for (const it of fullLesson(raw).items ?? []) if (ids.has(it.id)) ok.add(it.id);
   for (const v of wordsOf(lessons().filter(fromBook))) for (const id of ['mot:' + v.key, ORTHO + v.key]) if (ids.has(id)) ok.add(id);
   return sick.filter(a => ok.has(a.itemId));
 }

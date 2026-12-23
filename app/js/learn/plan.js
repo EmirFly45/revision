@@ -31,7 +31,8 @@ export function dailyPlan(lessons, attempts, max = 2) {
     return (weak.get(l.id) ?? 0) + ex + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
   };
   const plan = [];
-  for (const [l] of lessons.filter(l => l.mode !== 'preparation' && fromBook(l)).map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
+  // Une leçon d'exemple n'est jamais dans le programme de l'élève.
+  for (const [l] of lessons.filter(l => l.mode !== 'preparation' && !l.example && fromBook(l)).map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
     if (plan.length < max && !plan.some(p => p.subject === l.subject)) plan.push(l);
   return plan;
 }

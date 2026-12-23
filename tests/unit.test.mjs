@@ -237,8 +237,10 @@ test('comptage et score d’évolution', () => {
   assert.equal(toReview([att(2, false), att(1, false)]).length, 1);
 });
 test('plan du jour : une leçon par matière, et la série alterne les formats', () => {
-  const ls = EXAMPLES.map(fullLesson);
+  const ls = EXAMPLES.map(fullLesson).map(l => ({ ...l, example: false, book: 'Livre' })); // présentées comme de vraies leçons
   assert.deepEqual(dailyPlan(ls, []).map(l => l.subject).sort(), ['en', 'fr']);
+  // Une leçon d'exemple ne doit jamais arriver dans le programme de l'élève.
+  assert.deepEqual(dailyPlan(EXAMPLES.map(fullLesson), []), []);
   const it = pickItems(ls[0].items, [{ itemId: 'o2', correct: false, at: 1 }], 6);
   assert.equal(it.length, 6); assert.ok(it.some(i => i.id === 'o2'));
 });

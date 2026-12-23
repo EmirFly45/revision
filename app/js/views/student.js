@@ -21,7 +21,8 @@ import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
 
-export const showExamples = () => get('reglages')?.examples !== false;
+// Les leçons d'exemple servent seulement à essayer l'application : cachées tant que le parent ne les montre pas.
+export const showExamples = () => get('reglages')?.examples === true;
 export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...ENGLISH1, ...COURS, ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
@@ -61,7 +62,7 @@ function todayCard(plan) {
 }
 
 export function home(root) {
-  const all = lessons(), plan = dailyPlan(all, list('attempt')), prep = all.filter(l => l.mode === 'preparation'), name = get('reglages')?.name;
+  const all = lessons(), plan = dailyPlan(all, list('attempt')), prep = all.filter(l => l.mode === 'preparation' && !l.example), name = get('reglages')?.name;
   const pending = list('document').filter(d => !d.ready).length;
   add(root, 
     h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),

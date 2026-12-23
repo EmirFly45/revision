@@ -33,7 +33,7 @@ export async function settings(root, alive) {
 
   if (parent) {
     const [ln, name] = field('Prénom affiché dans l’application', { type: 'text', value: prefs.name ?? '', autocomplete: 'off' });
-    const ex = h('input', { type: 'checkbox', checked: prefs.examples !== false });
+    const ex = h('input', { type: 'checkbox', checked: prefs.examples === true });
     add(root, h('section', { class: 'card' }, h('h2', {}, 'Affichage'), ln, h('label', { class: 'pick' }, ex, h('span', {}, 'Montrer les leçons d’exemple')),
       btn('Enregistrer', async () => { await save('reglages', 'reglages', { ...prefs, name: name.value.trim(), examples: ex.checked }); toast('Les réglages sont enregistrés.'); })));
     const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'sr', onchange: async e => { try { const n = await importBackup(e.target.files[0]); toast(`Sauvegarde relue. Éléments ajoutés ou mis à jour : ${n}.`); } catch { toast('Ce fichier n’est pas une sauvegarde de l’application.'); } } });
