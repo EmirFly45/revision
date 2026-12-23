@@ -16,7 +16,7 @@ import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
 import { foxCard, harvestNote } from './foxes.js';
 import { weekStrip, seriesSection } from './days.js';
-import { wordsCard, lessonWords, wordsToDo, spellingCard } from './words.js';
+import { wordsCard, lessonWords, wordsToDo, spellingCard, dailyDone } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
@@ -28,7 +28,8 @@ const go = p => { location.hash = '#/' + p; };
 /** Sur le téléphone du parent, on essaie les exercices : rien n'entre dans les résultats de l'élève. */
 export const PARENT_NOTE = 'Vous êtes sur le téléphone du parent. Vos réponses ne comptent pas dans les résultats de votre enfant.';
 const trying = () => device.get('role') === 'parent';
-const isDone = (l, s) => !!get(stepId(l.id, s));
+// Une seule série de mots par jour : « Mes mots du jour » vaut aussi l'étape des mots de la leçon, et l'inverse.
+const isDone = (l, s) => !!get(stepId(l.id, s)) || (s === 'mots' && dailyDone());
 
 export const badge = id => { const s = subject(id); return h('span', { class: `badge ${s.css}` }, `${s.icon} ${s.label}`); };
 /** Accès direct aux exercices, sans passer par les étapes précédentes. */
@@ -168,7 +169,13 @@ const STEP = {
     draw();
   },
 
-  mots(root, l, { nextBtn }) { lessonWords(root, l, nextBtn); },
+  mots(root, l, { nextBtn }) {
+    if (!dailyDone() || trying()) return lessonWords(root, l, nextBtn);
+    // Les mots sont déjà faits aujourd'hui : on ne refait pas la même série une deuxième fois.
+    const more = btn('Encore quelques mots, si tu veux', () => { root.replaceChildren(); lessonWords(root, l, nextBtn); }, 'soft');
+    add(root, h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '✅'), h('h2', {}, 'Tes mots sont déjà faits aujourd’hui !'),
+      h('p', {}, 'Tu as déjà fait ta série de mots. Tu peux passer à la suite.'), nextBtn, more));
+  },
 
   anim(root, l, { nextBtn }) { add(root, animation(l.anim), nextBtn); },
 
@@ -198,10 +205,10 @@ const STEP = {
       english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [], reward: !trying(),
       onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
       onFree: ({ item, answer }) => trying() || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
-      onEnd: ({ good, total, gained, cured }) => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
+      onEnd: ({ good, total, gained, cured }) => { if (!trying()) save('step', stepId(l.id, 'questions'), { lessonId: l.id, step: 'questions', day: dayKey() }); box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
         l.mode === 'preparation' ? null : endNote({ good, total }, sessionId),
         h('p', {}, total ? `Tu as trouvé ${plural(good, 'bonne réponse', 'bonnes réponses')} du premier coup, sur ${plural(total, 'question', 'questions')}.` : 'Tes réponses sont gardées pour les vérifier ensemble.'),
-        h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), harvestNote(gained, cured), btn('Continuer', finish))),
+        h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), harvestNote(gained, cured), btn('Continuer', finish))); },
     });
   },
 
