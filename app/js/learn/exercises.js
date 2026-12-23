@@ -74,9 +74,15 @@ const FORMATS = {
     const board = arrange({ bank, total: it.parts.length, lang: 'en', label: tip(it, 'word'), checkLabel: tip(it, 'checkWord'), allPlaced: it.en ? LABELS.allPlaced[1] : null, lead: it.prefix && h('strong', {}, it.prefix.trim()),
       hint: tip(it, 'spell'),
       check: got => {
-        const ok = got.join(it.glue) === it.parts.join(it.glue);
-        done(ok, { mine: [it.prefix + got.join(it.glue)], good: [it.answer], hinted });
-        return { ok, places: got.map((w, i) => w === it.parts[i]) };
+        const ok = got.join(it.glue) === it.parts.join(it.glue), almost = !ok && it.ortho && swapped(got, it.parts);
+        // Tolérance : deux morceaux inversés, c'est presque parfait. Compté comme juste, avec la bonne orthographe montrée doucement.
+        done(ok || almost, { mine: [it.prefix + got.join(it.glue)], good: [it.answer], hinted, almost });
+        if (almost) queueMicrotask(() => { // après l'affichage du résultat : en jaune doux, jamais en rouge
+          const line = board.querySelector('.line'), legend = line?.nextElementSibling;
+          line?.classList.replace('bad', 'almost'); line?.querySelectorAll('.tile.mine').forEach(t => t.classList.replace('mine', 'swap'));
+          if (legend) legend.textContent = it.en ? '🟨 Swap these two pieces and the word is perfect.' : '🟨 Échange ces deux morceaux et le mot est parfait.';
+        });
+        return { ok, places: got.map((w, i) => w === it.parts[i]) }; // presque juste : les deux morceaux inversés restent montrés, pour qu'il voie où ils vont
       } });
     return it.ortho ? h('div', {}, spellHelp(it, () => { hinted = true; }), board) : board;
   },
@@ -132,6 +138,12 @@ const FORMATS = {
   },
 };
 
+/** Vrai si la réponse devient juste en échangeant seulement deux morceaux voisins. */
+function swapped(got, parts) {
+  const diff = got.map((w, i) => w === parts[i] ? -1 : i).filter(i => i >= 0);
+  return diff.length === 2 && diff[1] === diff[0] + 1 && got[diff[0]] === parts[diff[1]] && got[diff[1]] === parts[diff[0]]; // deux morceaux voisins inversés
+}
+
 /**
  * Aides de l'orthographe : écouter le mot (normal ou lent), puis, à la demande, le nombre de syllabes,
  * la première lettre, ou le mot montré 3 secondes (« je regarde, je cache, j'écris »). Une aide ne retire rien ;
@@ -153,7 +165,28 @@ function spellHelp(it, used) {
       h('button', { type: 'button', class: 'btn hear', onclick: () => speak(it.hear, 'en-GB'), 'aria-label': 'Écouter le mot anglais' }, en ? '🔊 Listen' : '🔊 Écouter le mot'),
       h('button', { type: 'button', class: 'chip', onclick: () => speak(it.hear, 'en-GB', true), 'aria-label': 'Écouter le mot lentement' }, en ? '🐢 Slow' : '🐢 Lentement')),
     h('p', { class: 'hint', lang: en ? 'en' : null }, en ? 'Need help? Hints are free. No hint = a rare treat 🍯' : 'Besoin d’aide ? Les aides sont gratuites. Sans aide = une friandise rare 🍯'),
-    h('div', { class: 'row tight' }, syl, first, look), out);
+    h('div', { class: 'row tight' }, syl, first, look), out, clues(it, en));
+}
+
+/**
+ * Pistes qui arrivent toutes seules quand un mot est difficile (déjà manqué, ou question qui revient) :
+ * d'abord la première lettre, puis les syllabes, puis le mot à regarder 3 secondes. Jamais de reproche.
+ */
+function clues(it, en) {
+  const lvl = (it.misses ?? 0) + (it.again ?? 0);
+  if (!lvl || !it.syllables) return null;
+  const base = it.answer.slice(it.prefix.length);
+  // Toujours en anglais d'abord, puis l'aide en français juste en dessous.
+  const pair = (e, f) => en ? [h('p', { lang: 'en' }, e), h('p', { class: 'hint' }, f)] : [h('p', {}, f)];
+  const box = h('div', { class: 'clues', 'aria-live': 'polite' }, ...pair('This word is tricky. Here is some help.', 'Ce mot est difficile. Voici de l’aide.'),
+    ...pair(`💡 A little clue: it starts with “${base[0]}”.`, `💡 Petite piste : il commence par « ${base[0]} ».`));
+  if (lvl >= 2) box.append(...pair(`🎵 Say it slowly: ${it.syllables.join(' · ')}`, `🎵 Dis-le lentement : ${it.syllables.join(' · ')}`));
+  if (lvl >= 3) {
+    const w = h('strong', { class: 'peek', lang: 'en' }, it.answer);
+    box.append(...pair('👀 Look at the word:', '👀 Regarde le mot :'), w);
+    setTimeout(() => { w.textContent = en ? '🙈 Now spell it!' : '🙈 À toi de l’écrire !'; }, 4000);
+  }
+  return box;
 }
 
 /**
@@ -300,19 +333,21 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
     }
     const en = (typeof english === 'function' ? english(item) : english) ? inEnglish(item) : null;
     const feedback = h('div', { 'aria-live': 'polite' });
-    const body = FORMATS[item.type](en ? { ...item, en: true, bins: en.bins ?? item.bins } : item, (ok, answer) => {
+    const shownItem = item.ortho && retry ? { ...item, again: tries || 1 } : item; // en orthographe, une question qui revient arrive avec des pistes
+    const body = FORMATS[item.type](en ? { ...shownItem, en: true, bins: en.bins ?? item.bins } : shownItem, (ok, answer) => {
       if (ok === null) onFree?.({ item, answer });
       else {
         if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true, tries: 1 }); }
         else if (!ok && untilRight && tries < 3) queue.push({ item, retry: true, tries: tries + 1 });
-        onAnswer({ item, correct: ok, retry, hinted: !!answer?.hinted, wrote: answer?.mine?.[0], rare: !!(item.ortho && !item.noRare && ok && !retry && !answer?.hinted) });
+        onAnswer({ item, correct: ok, retry, hinted: !!answer?.hinted, wrote: answer?.mine?.[0], rare: !!(item.ortho && !item.noRare && ok && !retry && !answer?.hinted && !answer?.almost) });
       }
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
-      const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion, rare: !!(item.ortho && !item.noRare && !retry && !answer?.hinted) }) : null;
+      const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion, rare: !!(item.ortho && !item.noRare && !retry && !answer?.hinted && !answer?.almost) }) : null;
       if (food) gained.push(food);
       buddy.answer(ok, item, food);
       feedback.replaceChildren(buddy.node, h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
-        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'), food && gainLine(food),
+        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : answer?.almost ? 'Presque parfait ! 👍' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'), food && gainLine(food),
+        answer?.almost ? [h('p', {}, 'Deux morceaux étaient inversés. C’est compté juste. Regarde bien le mot :'), h('p', { class: 'focus-word', lang: 'en' }, item.answer)] : null,
         ok === false ? correction(item, answer, vocab) : h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
         item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
         built || item.sentence ? listen(item.answer && built ? item.answer : item.sentence, lang, item.id.startsWith('mot:') ? 'Écouter le mot' : 'Écouter la phrase') : null, next));

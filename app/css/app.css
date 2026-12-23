@@ -327,3 +327,8 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .card.focus { border: 3px solid var(--primaire); margin-top: .8rem; }
 .focus-word { font-size: 2rem; font-weight: 800; text-align: center; margin: .3rem 0; }
 .tries { font-weight: 700; }
+/* Orthographe : pistes douces quand un mot est difficile */
+.clues { background: var(--doux); border-radius: 12px; padding: .6rem .8rem; margin-top: .5rem; }
+.clues p { margin: .3rem 0; }
+.line.almost { background: #fff6d6; border-color: #8a6400; border-style: solid; }
+.line.almost .tile.swap { background: #fff6d6; border-color: #8a6400; color: #5a4100; }

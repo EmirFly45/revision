@@ -241,6 +241,9 @@ test('plan du jour : une leçon par matière, et la série alterne les formats',
   assert.deepEqual(dailyPlan(ls, []).map(l => l.subject).sort(), ['en', 'fr']);
   // Une leçon d'exemple ne doit jamais arriver dans le programme de l'élève.
   assert.deepEqual(dailyPlan(EXAMPLES.map(fullLesson), []), []);
+  // Anglais : une leçon du livre ET une fiche de vocabulaire du cours, chaque jour.
+  const en = dailyPlan([...ENGLISH1, ...VOCAB_COURS], []);
+  assert.equal(en.length, 2); assert.ok(en.some(l => l.book === 'Fiches de vocabulaire du cours')); assert.ok(en.some(l => l.book !== 'Fiches de vocabulaire du cours'));
   const it = pickItems(ls[0].items, [{ itemId: 'o2', correct: false, at: 1 }], 6);
   assert.equal(it.length, 6); assert.ok(it.some(i => i.id === 'o2'));
 });
@@ -366,7 +369,7 @@ test('renards malades : une erreur donne un rhume, la réussite plus tard le soi
   ];
   assert.deepEqual(toHeal(a, now).map(x => x.itemId), ['q2']);
   assert.equal(healed(a, now - DAY), 1);
-  assert.deepEqual([0, 1, 2, 3, 9].map(sickLevel), [0, 1, 1, 2, 2]);
+  assert.deepEqual([0, 2, 3, 4, 5, 30].map(sickLevel), [0, 0, 1, 1, 2, 2]);
   assert.equal(harvest(a, now).total, 2, 'les erreurs ne retirent jamais de nourriture');
 });
 test('séries jour par jour : jours de suite, meilleure suite, la journée en cours reste possible', () => {

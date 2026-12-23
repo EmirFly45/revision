@@ -96,8 +96,10 @@ export function toHeal(attempts, now = Date.now()) {
   return [...last.values()].filter(a => !a.correct && a.at > now - SICK_DAYS * DAY);
 }
 
-/** 0 : en forme ; 1 : petit rhume (1 ou 2 questions) ; 2 : malade (3 questions ou plus). */
-export const sickLevel = n => n <= 0 ? 0 : n < 3 ? 1 : 2;
+/** Seuils larges pour ne pas décourager : quelques erreurs, c'est normal quand on apprend. */
+export const COLD_AT = 3, SICK_AT = 5;
+/** 0 : en forme (0 à 2 questions) ; 1 : petit rhume (3 ou 4) ; 2 : malade (5 ou plus). */
+export const sickLevel = n => n < COLD_AT ? 0 : n < SICK_AT ? 1 : 2;
 export const HEALTH = ['En pleine forme', 'Un petit rhume', 'Malade, il a besoin de soins'];
 
 /** Questions guéries : manquées puis réussies plus tard, sur la période. */

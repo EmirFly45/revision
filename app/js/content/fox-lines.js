@@ -29,8 +29,9 @@ export const L = {
   better: ar => `✨ ${thanks(ar)}, doctor! I feel better.`,
   allBetter: ar => ar ? '✨ Alhamdoulillah, I’m all better! Chokran, doctor!' : '✨ I’m all better! Thank you, doctor!',
   chokranYum: 'Chokran! 😋 That was yummy.',
-  cold: 'Atchoo! 🤧 I have a little cold. Get this question right later and I’ll feel better.',
+  cold: 'Atchoo! 🤧 I have a little cold. Get the missed questions right later and I’ll feel better.',
   comeBack: 'This question will come back. You can make me better then.',
+  okMistake: 'That’s OK. We learn from mistakes!',
   cured: (n, ar) => `🩺 You made me better ${n} ${n > 1 ? 'times' : 'time'}. ${thanks(ar)}, doctor!`,
   newFox: sp => `🎁 A new baby fox is here! Say hello to me: I’m your ${sp}.`,
   grew: st => `🎉 Look! I grew up. I’m a ${STAGE_EN[st]} now!`,
@@ -49,7 +50,7 @@ export const GUIDE_EN = [
   'Spell a word right the first time, with no hint: you get honey. Honey counts double!',
   'Food goes into your basket. Tap “Feed” to give your basket to your fox.',
   `Your fox eats and grows. There are 5 steps. After ${GROWN} pieces of food, your fox is a Star Fox!`,
-  'A mistake gives your fox a little cold. Don’t worry: your fox loses nothing.',
+  'A few mistakes are OK. After 3 missed questions, your fox catches a little cold. Your fox loses nothing.',
   'To make your fox better, get the missed question right. Tap “Heal my fox” to try again now.',
   'When your fox is a Star Fox, a new baby fox arrives. Collect them all!',
 ];
@@ -76,7 +77,7 @@ export function foxLines() {
     for (let n = 1; n <= MAX_CURED; n++) put(L.cured(n, ar));
   }
   for (let st = 1; st < STAGE_EN.length; st++) { put(L.grew(st)); for (let n = 1; n <= STAGES[st].need - STAGES[st - 1].need; n++) put(L.more(n, st)); }
-  for (const k of ['retry', 'last', 'half', 'saved', 'chokranYum', 'cold', 'comeBack', 'bismillah', 'letsEat', 'hamd', 'medicine', 'hungry', 'great', 'star']) put(L[k]);
+  for (const k of ['retry', 'last', 'half', 'saved', 'chokranYum', 'cold', 'comeBack', 'okMistake', 'bismillah', 'letsEat', 'hamd', 'medicine', 'hungry', 'great', 'star']) put(L[k]);
   for (const n of [1, 2]) put(L.coachCold(n));
   for (const t of GUIDE_EN) put(t);
   return [...out];

@@ -7,7 +7,7 @@ import { STAGE_EN, SICK_EN, YUM, SOFT, GO, AR_WORDS, L, GUIDE_EN, spoken, rowLin
 export { STAGE_EN, AR_WORDS };
 import { frenchToggle } from '../learn/exercises.js';
 import { healable } from './soins.js';
-import { FOODS, STAGES, GROWN, SPECIES, harvest, basket, fedTotal, village, changes, toHeal, sickLevel, HEALTH, healed } from '../core/foxes.js';
+import { FOODS, STAGES, GROWN, SPECIES, harvest, basket, fedTotal, village, changes, toHeal, sickLevel, HEALTH, healed, COLD_AT, SICK_AT } from '../core/foxes.js';
 
 const ID = 'renards';
 const fedOf = () => get(ID)?.fed ?? {};
@@ -235,7 +235,7 @@ export function companion(active = true) {
       const lvl = sickLevel(sick.size);
       if (i === 0) return say([L.hello(fox.en ?? 'fox'), `Salut ! Je suis ton renard (${fox.name}). On le fait ensemble !`],
         lvl ? [L.sickHint(lvl), `${HEALTH[lvl]}. Réussis une question manquée pour me soigner.`] : null);
-      if (retry && sick.size) return say([L.retry, 'Voici une question à refaire. Réussis-la pour me soigner !']);
+      if (retry && lvl) return say([L.retry, 'Voici une question à refaire. Réussis-la pour me soigner !']);
       if (i === n - 1) return say([L.last, 'Dernière question ! Tu y es presque.']);
       if (row >= 3) return say([rowLine(row), `${row} bonnes réponses de suite. Bravo !`]);
       if (i === Math.floor(n / 2)) return say([L.half, 'Déjà la moitié. Continue comme ça !']);
@@ -257,9 +257,9 @@ export function companion(active = true) {
       row = 0;
       play('tilt');
       if (!active) return say(pick(SOFT, k));
-      const first = !sick.has(item.id); sick.add(item.id); draw();
-      say(pick(SOFT, k), first ? [L.cold, 'Atchoum ! J’ai un petit rhume. Réussis cette question plus tard et je guérirai.']
-        : [L.comeBack, 'Cette question reviendra. Tu pourras me soigner à ce moment-là.']);
+      const before = sickLevel(sick.size); sick.add(item.id); const now = sickLevel(sick.size);
+      if (now > before) { draw(); return say(pick(SOFT, k), [L.cold, 'Atchoum ! J’ai un petit rhume. Réussis les questions manquées plus tard et je guérirai.']); }
+      say(pick(SOFT, k), [L.okMistake, 'Ce n’est pas grave. On apprend en se trompant !']); // une erreur seule ne rend pas malade
     },
   };
 }
@@ -268,9 +268,9 @@ export function companion(active = true) {
 function healthCard(fox) {
   const hl = health(), title = ['💚 Health: great', '🤧 Health: a little cold', '🤒 Health: sick, needs care'][hl.level];
   const en = hl.level ? [`${fox.name} caught a cold: ${hl.n} ${hl.n > 1 ? 'questions' : 'question'} to try again. Your fox loses nothing. It still eats and grows.`, 'To make your fox better, get these questions right. Every right answer is medicine.']
-    : [`${fox.name} feels great! When you make a mistake, your fox catches a little cold. Get the question right later and your fox gets better.`];
+    : [`${fox.name} feels great! A few mistakes are OK. After ${COLD_AT} missed questions, your fox catches a little cold.`];
   const fr = hl.level ? [`${fox.name} a attrapé un rhume : ${plural(hl.n, 'question', 'questions')} à refaire. Il ne perd rien : il continue de manger et de grandir.`, 'Pour le soigner, réussis ces questions. Chaque bonne réponse est un remède.']
-    : [`${fox.name} va très bien ! Quand tu te trompes, il attrape un petit rhume. Réussis la question plus tard et il guérit.`];
+    : [`${fox.name} va très bien ! Quelques erreurs, ce n’est pas grave. Après ${COLD_AT} questions manquées, il attrape un petit rhume.`];
   const help = frenchToggle(fr);
   return h('section', { class: `card health h${hl.level}` }, h('h2', { lang: 'en' }, title), en.map(p => h('p', { lang: 'en' }, p)),
     h('div', { class: 'row tight' }, help.toggle), help.box);
@@ -303,14 +303,14 @@ export function rulesCard() {
   const en = [...FOODS.map(f => f.rare ? `${f.emoji} Spell a word right the first time, with no hint: you get a ${f.en}. It counts double!` : `${f.emoji} You get one ${f.en} for each right answer in ${f.enFrom}.`),
     '🍽️ Give your basket to your fox. Your fox eats and grows.',
     `🌟 After ${GROWN} pieces of food, your fox becomes a Star Fox. Then a new baby fox arrives!`,
-    '🤧 A mistake gives your fox a little cold. Get the question right later: your fox gets better.',
+    `🤧 A few mistakes are OK. After ${COLD_AT} missed questions, your fox catches a little cold. After ${SICK_AT}, it is sick. Get the questions right later: your fox gets better.`,
     '🩺 After 7 days, the cold goes away on its own.',
     '😴 If you don’t play one day, your fox is fine. It never gets sick because of that.',
     '💛 Your foxes are never hungry and never lose their food. There is no timer. Take your time!'];
   const fr = [...FOODS.map(f => f.rare ? `${f.emoji} Un ${f.one} quand tu écris un mot juste du premier coup, sans aide. Il compte double !` : `${f.emoji} ${f.art} ${f.one} pour chaque bonne réponse dans ${f.from}.`),
     'Donne ton panier à ton renard : il mange et il grandit.',
     `Après ${GROWN} aliments, il devient un Renard étoilé. Puis un nouveau renardeau arrive !`,
-    'Une erreur donne un petit rhume à ton renard. Réussis la question plus tard : il guérit.',
+    `Quelques erreurs, ce n’est pas grave. Après ${COLD_AT} questions manquées, ton renard attrape un petit rhume. Après ${SICK_AT}, il est malade. Réussis les questions plus tard : il guérit.`,
     'Après 7 jours, le rhume part tout seul.',
     'Si tu ne joues pas un jour, ton renard va bien. Il ne tombe jamais malade pour ça.',
     'Tes renards n’ont jamais faim et ne perdent jamais leur nourriture. Il n’y a pas de minuteur : prends ton temps.'];
@@ -331,7 +331,7 @@ const GUIDE = [
     demo: () => h('div', { class: 'demo demo-feed' }, h('span', { class: 'd-basket', 'aria-hidden': 'true' }, '🧺'), h('span', { class: 'd-arrow', 'aria-hidden': 'true' }, '➜'), h('div', { class: 'd-fox happy-loop' }, demoFox(1)), h('div', { class: 'd-bar' }, h('span', {}))) },
   { en: GUIDE_EN[3], fr: `Ton renard mange et grandit. Il y a 5 étapes. Après ${GROWN} aliments, c’est un Renard étoilé !`,
     demo: () => h('div', { class: 'demo demo-grow' }, journey({ ...SPECIES[0], stage: 4, food: GROWN })) },
-  { en: GUIDE_EN[4], fr: 'Une erreur donne un petit rhume à ton renard. Pas d’inquiétude : il ne perd rien.',
+  { en: GUIDE_EN[4], fr: `Quelques erreurs, ce n’est pas grave. Après ${COLD_AT} questions manquées, ton renard attrape un petit rhume. Il ne perd rien.`,
     demo: () => h('div', { class: 'demo' }, h('div', { class: 'd-fox tilt-loop' }, demoFox(2, { sick: 1 })), h('p', { class: 'd-big', 'aria-hidden': 'true' }, '🤧')) },
   { en: GUIDE_EN[5], fr: 'Pour soigner ton renard, réussis la question manquée. Touche « Soigner mon renard » pour la refaire tout de suite.',
     demo: () => { const pic = h('div', { class: 'd-fox' }, demoFox(2, { sick: 2 })), tag = h('p', { class: 'd-big', 'aria-hidden': 'true' }, '🤒 ➜ ✅ ➜ ');
@@ -443,7 +443,7 @@ export function parentFoxes() {
     (() => {
       const all = list('attempt'), sick = healable(all), hl = health();
       return [h('p', {}, `${['💚', '🤧', '🤒'][hl.level]} ${HEALTH[hl.level]}. Questions à soigner : ${sick.length}. Questions soignées ces 7 derniers jours : ${healed(all, Date.now() - 7 * 86_400_000)}.`),
-        h('p', { class: 'hint' }, 'Une question manquée donne un rhume au renard ; il guérit quand l’élève la réussit plus tard. Après 7 jours, l’erreur ne compte plus pour la santé. Un jour sans jouer ne rend jamais le renard malade. Le renard ne perd jamais de nourriture.'),
+        h('p', { class: 'hint' }, `Le renard attrape un rhume à partir de ${COLD_AT} questions manquées et il est malade à partir de ${SICK_AT} ; il guérit quand l’élève les réussit plus tard. Après 7 jours, l’erreur ne compte plus pour la santé. Un jour sans jouer ne rend jamais le renard malade. Le renard ne perd jamais de nourriture.`),
         sick.length ? h('ul', { class: 'list' }, sick.map(a => h('li', {}, `${a.lessonTitle ?? 'Leçon'} : ${a.notion ?? 'question'}`))) : null];
     })(),
     h('h3', {}, 'Les renards'),

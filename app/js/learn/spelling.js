@@ -45,7 +45,11 @@ export function pieces(v, box = 0) {
 
 export function spellingItem(v, attempts, seed = dayKey()) {
   const box = spellLevels(attempts).get(v.key)?.box ?? 0, p = pieces(v, box);
+  // Erreurs de suite sur ce mot (les plus récentes) : plus il y en a, plus les pistes arrivent toutes seules.
+  let misses = 0;
+  for (const a of attempts.filter(a => a.itemId === ID + v.key && !a.retry).sort((x, y) => y.at - x.at)) { if (a.correct) break; misses++; }
   return {
+    misses: Math.min(3, misses),
     id: ID + v.key, type: 'spell', ortho: true, lang: 'en', notion: 'Orthographe des mots', hear: v.word,
     q: `Écris « ${v.fr} » en anglais, morceau par morceau.`, showPic: true, pic: v.emoji,
     prefix: p.prefix, parts: p.parts, glue: '', syllables: p.syllables, level: p.parts.length === p.base.length ? 2 : 1,

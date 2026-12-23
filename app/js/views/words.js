@@ -68,7 +68,15 @@ export function lessonWords(root, l, nextBtn) {
 }
 
 // ---------- Orthographe : « Spell it! » ----------
-const spelledToday = attempts => attempts.filter(a => a.itemId?.startsWith(ORTHO) && !a.retry && dayKey(a.at) === dayKey()).length;
+/** Mots différents réussis aujourd'hui (du premier coup ou après une piste). Écrire faux ne compte pas. */
+const today = attempts => attempts.filter(a => a.itemId?.startsWith(ORTHO) && dayKey(a.at) === dayKey());
+const spelledToday = attempts => new Set(today(attempts).filter(a => a.correct).map(a => a.itemId)).size;
+const GOAL = 5;
+/** « Spell it! » du jour : fait quand 5 mots différents sont bien écrits aujourd'hui. null s'il n'y a pas assez de mots. */
+export function spellToDo() {
+  if (bookWords().filter(spellable).length < 3) return null;
+  return Math.max(0, GOAL - spelledToday(list('attempt')));
+}
 
 /** Carte de l'accueil : 5 mots à écrire par jour, sans chrono. */
 export function spellingCard() {
@@ -89,12 +97,25 @@ export function spellingView(root) {
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, h('p', { class: 'lead', lang: 'en' }, 'Look, listen, then spell the word. There is no timer.'));
   const box = h('div', {}); add(root, box);
-  runSeries(box, picked.map(v => spellingItem(v, attempts)), {
-    english: true, vocab: words, reward: !trying,
-    onAnswer: ({ item, correct, retry, hinted, wrote, rare }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: 'spell', correct, retry, hinted, wrote, rare, level: item.level, mode: 'revision', sessionId }),
-    onEnd: end => box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '✍️'), h('h2', {}, 'Bravo, tu as écrit tes mots !'), endNote(end, sessionId), harvestNote(end.gained, end.cured),
-      h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), btn('Retour à l’accueil', () => { location.hash = '#/'; }))),
+  // Un mot raté revient (jusqu'à 3 fois) avec des pistes de plus en plus fortes. La tâche du jour n'est faite
+  // que quand 5 mots sont vraiment bien écrits : sinon, un petit tour de plus avec seulement les mots manqués.
+  const right = new Set();
+  const run = (list_, round) => runSeries(box, list_.map(v => spellingItem(v, list('attempt'))), {
+    english: true, vocab: words, reward: !trying, untilRight: true,
+    onAnswer: ({ item, correct, retry, hinted, wrote, rare }) => { if (correct) right.add(item.id); if (!trying) save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: 'spell', correct, retry, hinted, wrote, rare, level: item.level, mode: 'revision', sessionId }); },
+    onEnd: end => {
+      const missed = picked.filter(v => !right.has(ORTHO + v.key)), left = trying ? 0 : spellToDo() ?? 0;
+      const again = missed.length && left && round < 3;
+      box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '✍️'),
+        h('h2', {}, again ? `Bien travaillé ! Tu as réussi ${right.size} mot${right.size > 1 ? 's' : ''} sur ${picked.length}.` : 'Bravo, tu as écrit tes mots !'),
+        again ? h('p', {}, `Encore un petit tour pour ${missed.length > 1 ? `les ${missed.length} autres mots` : 'le dernier mot'}. Tu as des pistes pour t’aider. Tu peux aussi faire une pause et revenir plus tard.`) : null,
+        endNote(end, sessionId), harvestNote(end.gained, end.cured),
+        h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked),
+        again ? btn(`Réessayer ${missed.length > 1 ? 'ces mots' : 'ce mot'}`, () => run(missed, round + 1)) : null,
+        btn('Retour à l’accueil', () => { location.hash = '#/'; }, again ? 'soft' : '')));
+    },
   });
+  run(picked, 1);
 }
 
 /** Lettres souvent mal placées : on compare chaque mot écrit faux avec le bon mot, lettre par lettre. */

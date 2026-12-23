@@ -16,7 +16,7 @@ import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
 import { foxCard, harvestNote } from './foxes.js';
 import { weekStrip, seriesSection } from './days.js';
-import { wordsCard, lessonWords, wordsToDo, spellingCard, dailyDone } from './words.js';
+import { wordsCard, lessonWords, wordsToDo, spellingCard, dailyDone, spellToDo } from './words.js';
 import { sigleFilter } from '../core/quality.js';
 import { totals, counted, evolution, DAY } from '../core/score.js';
 import { shrinkPhoto } from '../import/photo.js';
@@ -50,6 +50,8 @@ function lessonCard(l, { withPlan } = {}) {
 function todayCard(plan) {
   const words = wordsToDo(), tasks = [];
   if (words != null) tasks.push({ icon: '🧠', title: 'Mes mots d’anglais du jour', detail: words ? `${plural(words, 'mot', 'mots')}, environ 5 minutes` : 'C’est fait pour aujourd’hui.', done: !words, href: 'mots' });
+  const spell = spellToDo();
+  if (spell != null) tasks.push({ icon: '✍️', title: 'Spell it! J’écris mes mots', detail: spell ? `${plural(spell, 'mot', 'mots')} à bien écrire, sans chrono` : 'C’est fait pour aujourd’hui.', done: !spell, href: 'orthographe' });
   for (const raw of plan) {
     const l = fullLesson(raw), must = stepsOf(l).filter(s => !s.optional), next = must.find(s => !isDone(l, s.id)), left = must.filter(s => !isDone(l, s.id)).length;
     tasks.push({ icon: subject(l.subject).icon, title: `${subject(l.subject).label} : ${l.title}`, detail: next ? `Étape suivante : ${next.label.charAt(0).toLowerCase() + next.label.slice(1)} (${left} sur ${must.length} à faire)` : 'Toutes les étapes sont faites aujourd’hui.', done: !next, href: next ? `lecon/${l.id}/${next.id}` : `lecon/${l.id}` });
@@ -61,8 +63,18 @@ function todayCard(plan) {
     first ? btn(`${tasks.indexOf(first) === 0 && !tasks.some(t => t.done) ? 'Commencer' : 'Continuer'} : ${first.title}`, () => go(first.href)) : h('p', { class: 'feedback yes' }, '🌟 Ton programme du jour est terminé. Bravo ! Tu peux t’arrêter ou refaire une série.'));
 }
 
+/** Le programme est choisi une fois par jour, puis il ne bouge plus : rien ne change sous les yeux de l'élève. */
+function todayPlan(all) {
+  const key = `pas:${dayKey()}:programme:plan`, saved = get(key);
+  const kept = saved?.ids?.map(id => all.find(l => l.id === id)).filter(Boolean) ?? [];
+  if (kept.length) return kept;
+  const plan = dailyPlan(all, list('attempt'));
+  if (!trying() && plan.length) save('step', key, { lessonId: 'programme', step: 'plan', day: dayKey(), ids: plan.map(l => l.id) });
+  return plan;
+}
+
 export function home(root) {
-  const all = lessons(), plan = dailyPlan(all, list('attempt')), prep = all.filter(l => l.mode === 'preparation' && !l.example), name = get('reglages')?.name;
+  const all = lessons(), plan = todayPlan(all), prep = all.filter(l => l.mode === 'preparation' && !l.example), name = get('reglages')?.name;
   const pending = list('document').filter(d => !d.ready).length;
   add(root, 
     h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),

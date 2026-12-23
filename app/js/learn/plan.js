@@ -21,7 +21,12 @@ export function stepsOf(l) {
 /** En anglais, la source des révisions est le livre : un cours importé reste consultable, mais n'est jamais proposé tout seul. */
 export const fromBook = l => l.subject !== 'en' || l.mode === 'preparation' || !!(l.book || l.example);
 
-export function dailyPlan(lessons, attempts, max = 2) {
+/** Les fiches de vocabulaire du cours ont leur propre place dans le programme, à côté de la leçon du livre. */
+export const VOCAB_BOOK = 'Fiches de vocabulaire du cours';
+const slot = l => l.subject === 'en' && l.book === VOCAB_BOOK ? 'en-vocab' : l.subject;
+
+export function dailyPlan(lessons, attempts, max = 3) {
+  attempts = attempts.filter(a => !/^(mot|ortho):/.test(a.itemId ?? '')); // les mots et l'orthographe ont leur propre place : ils ne changent pas le choix des leçons
   const weak = new Map(), last = new Map(), today = dayKey();
   for (const n of toReview(attempts)) weak.set(n.lessonId, Math.max(weak.get(n.lessonId) ?? 0, 100 - n.rate));
   for (const a of attempts) last.set(a.lessonId, Math.max(last.get(a.lessonId) ?? 0, a.at));
@@ -33,7 +38,7 @@ export function dailyPlan(lessons, attempts, max = 2) {
   const plan = [];
   // Une leçon d'exemple n'est jamais dans le programme de l'élève.
   for (const [l] of lessons.filter(l => l.mode !== 'preparation' && !l.example && fromBook(l)).map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
-    if (plan.length < max && !plan.some(p => p.subject === l.subject)) plan.push(l);
+    if (plan.length < max && !plan.some(p => slot(p) === slot(l))) plan.push(l);
   return plan;
 }
 
