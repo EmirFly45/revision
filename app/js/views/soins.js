@@ -15,9 +15,23 @@ import { harvestNote } from './foxes.js';
 
 const MAX = 6;
 
-/** Retrouve les questions à soigner dans les leçons et les mots d'anglais. */
+/**
+ * Les questions à soigner que l'on peut vraiment refaire : celles des leçons, des mots et de l'orthographe.
+ * Une erreur dont la question n'existe plus (par exemple une ancienne épreuve) ne rend jamais le renard malade :
+ * sinon l'élève ne pourrait pas le soigner.
+ */
+export function healable(attempts = list('attempt')) {
+  const sick = toHeal(attempts);
+  if (!sick.length) return [];
+  const ids = new Set(sick.map(a => a.itemId)), ok = new Set();
+  for (const raw of lessons()) for (const it of fullLesson(raw).items ?? []) if (ids.has(it.id)) ok.add(it.id);
+  for (const v of wordsOf(lessons().filter(fromBook))) for (const id of ['mot:' + v.key, ORTHO + v.key]) if (ids.has(id)) ok.add(id);
+  return sick.filter(a => ok.has(a.itemId));
+}
+
+/** Retrouve les questions à soigner dans les leçons et les mots d'anglais (les plus récentes d'abord). */
 export function healItems(attempts = list('attempt')) {
-  const sick = toHeal(attempts).sort((a, b) => b.at - a.at).slice(0, MAX), ids = new Set(sick.map(a => a.itemId));
+  const sick = healable(attempts).sort((a, b) => b.at - a.at).slice(0, MAX), ids = new Set(sick.map(a => a.itemId));
   const found = new Map();
   for (const raw of lessons()) {
     const l = fullLesson(raw);
@@ -35,11 +49,11 @@ export function healView(root) {
   if (!picked.length) return add(root, h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '💚'), h('h2', {}, 'Ton renard est en pleine forme !'),
     h('p', {}, 'Il n’y a rien à soigner. Continue ton programme du jour.'), btn('Retour à l’accueil', () => { location.hash = '#/'; })));
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
-  add(root, h('p', { class: 'lead' }, 'Voici les questions que tu as manquées. Prends ton temps : chaque bonne réponse est un remède pour ton renard.'));
+  add(root, h('p', { class: 'lead' }, 'Voici les questions que tu as manquées. Prends ton temps : chaque bonne réponse est un remède pour ton renard. Si tu te trompes, regarde bien la correction : la question revient.'));
   const box = h('div', {}), meta = new Map(picked.map(p => [p.item.id, p])), vocab = picked.flatMap(p => p.words ?? (p.lesson?.subject === 'en' ? p.lesson.vocab ?? [] : []));
   add(root, box);
   runSeries(box, picked.map(p => p.item), {
-    english: item => item.id.startsWith('mot:') || item.id.startsWith(ORTHO) || meta.get(item.id)?.lesson?.subject === 'en', vocab, reward: !trying,
+    english: item => item.id.startsWith('mot:') || item.id.startsWith(ORTHO) || meta.get(item.id)?.lesson?.subject === 'en', vocab, reward: !trying, untilRight: true,
     onAnswer: ({ item, correct, retry, hinted, wrote }) => {
       if (trying) return;
       const l = meta.get(item.id)?.lesson;

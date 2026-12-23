@@ -6,6 +6,7 @@ import { recording } from '../learn/recorded.js';
 import { STAGE_EN, SICK_EN, YUM, SOFT, GO, AR_WORDS, L, GUIDE_EN, spoken, rowLine, curedLine } from '../content/fox-lines.js';
 export { STAGE_EN, AR_WORDS };
 import { frenchToggle } from '../learn/exercises.js';
+import { healable } from './soins.js';
 import { FOODS, STAGES, GROWN, SPECIES, harvest, basket, fedTotal, village, changes, toHeal, sickLevel, HEALTH, healed } from '../core/foxes.js';
 
 const ID = 'renards';
@@ -86,7 +87,7 @@ export function journey(fox) {
 export const gainLine = food => h('p', { class: 'gain' }, `+1 ${food.emoji} ${food.one} pour tes renards`);
 
 /** Ce qui est encore à soigner, d'après les réponses enregistrées. */
-export const health = () => { const n = toHeal(list('attempt')).length; return { n, level: sickLevel(n) }; };
+export const health = () => { const n = healable().length; return { n, level: sickLevel(n) }; };
 const current = () => village(fedTotal(fedOf())).at(-1);
 
 /** Donne tout le panier au renard du moment. Renvoie ce qui a changé (renard qui grandit, renard qui arrive). */
@@ -215,7 +216,7 @@ function englishBubble(pic = null) {
  * active = false sur le téléphone du parent : le renard réagit, mais rien n'est compté.
  */
 export function companion(active = true) {
-  const sick = new Set(active ? toHeal(list('attempt')).map(a => a.itemId) : []);
+  const sick = new Set(active ? healable().map(a => a.itemId) : []);
   const fox = current(), pic = h('div', { class: 'buddy-fox' }), bubble = englishBubble(pic);
   const node = h('div', { class: 'buddy' }, pic, bubble.node);
   let row = 0, cured = 0, k = 0;
@@ -304,12 +305,14 @@ export function rulesCard() {
     `🌟 After ${GROWN} pieces of food, your fox becomes a Star Fox. Then a new baby fox arrives!`,
     '🤧 A mistake gives your fox a little cold. Get the question right later: your fox gets better.',
     '🩺 After 7 days, the cold goes away on its own.',
+    '😴 If you don’t play one day, your fox is fine. It never gets sick because of that.',
     '💛 Your foxes are never hungry and never lose their food. There is no timer. Take your time!'];
   const fr = [...FOODS.map(f => f.rare ? `${f.emoji} Un ${f.one} quand tu écris un mot juste du premier coup, sans aide. Il compte double !` : `${f.emoji} ${f.art} ${f.one} pour chaque bonne réponse dans ${f.from}.`),
     'Donne ton panier à ton renard : il mange et il grandit.',
     `Après ${GROWN} aliments, il devient un Renard étoilé. Puis un nouveau renardeau arrive !`,
     'Une erreur donne un petit rhume à ton renard. Réussis la question plus tard : il guérit.',
     'Après 7 jours, le rhume part tout seul.',
+    'Si tu ne joues pas un jour, ton renard va bien. Il ne tombe jamais malade pour ça.',
     'Tes renards n’ont jamais faim et ne perdent jamais leur nourriture. Il n’y a pas de minuteur : prends ton temps.'];
   const help = frenchToggle(fr);
   return h('section', { class: 'card' }, h('h2', { lang: 'en' }, '📖 All the rules'),
@@ -438,9 +441,9 @@ export function parentFoxes() {
     h('ul', { class: 'list' }, FOODS.map(f => h('li', {}, `${f.emoji} ${f.many.charAt(0).toUpperCase() + f.many.slice(1)} (${f.from}) : ${h0.by[f.skill]}`))),
     h('h3', {}, 'Santé du renard'),
     (() => {
-      const all = list('attempt'), sick = toHeal(all), hl = health();
+      const all = list('attempt'), sick = healable(all), hl = health();
       return [h('p', {}, `${['💚', '🤧', '🤒'][hl.level]} ${HEALTH[hl.level]}. Questions à soigner : ${sick.length}. Questions soignées ces 7 derniers jours : ${healed(all, Date.now() - 7 * 86_400_000)}.`),
-        h('p', { class: 'hint' }, 'Une question manquée donne un rhume au renard ; il guérit quand l’élève la réussit plus tard. Après 7 jours, l’erreur ne compte plus pour la santé. Le renard ne perd jamais de nourriture.'),
+        h('p', { class: 'hint' }, 'Une question manquée donne un rhume au renard ; il guérit quand l’élève la réussit plus tard. Après 7 jours, l’erreur ne compte plus pour la santé. Un jour sans jouer ne rend jamais le renard malade. Le renard ne perd jamais de nourriture.'),
         sick.length ? h('ul', { class: 'list' }, sick.map(a => h('li', {}, `${a.lessonTitle ?? 'Leçon'} : ${a.notion ?? 'question'}`))) : null];
     })(),
     h('h3', {}, 'Les renards'),

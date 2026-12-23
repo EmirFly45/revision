@@ -281,8 +281,9 @@ const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’
 /**
  * Lance une série. onAnswer({ item, correct, retry }) est appelé à chaque réponse corrigée.
  * Une question manquée revient une seule fois à la fin, pour s'entraîner : elle n'est pas recomptée.
+ * untilRight (les soins du renard) : elle revient jusqu'à trois fois, pour que l'élève puisse toujours finir de soigner.
  */
-export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [], reward = false }) {
+export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [], reward = false, untilRight = false }) {
   const queue = items.map(item => ({ item, retry: false }));
   let i = 0, good = 0, first = 0, shown = 0;
   const gained = []; // nourriture des renards gagnée pendant la série
@@ -291,7 +292,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
   function show() {
     stop();
     if (i >= queue.length) return onEnd({ good, total: first, gained, cured: buddy.cured });
-    const { item, retry } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
+    const { item, retry, tries = 0 } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
     if (item.intro && !queue[i].seen) {
       queue[i].seen = true;
       root.replaceChildren(bar(i, queue.length, english ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show, english));
@@ -302,7 +303,8 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
     const body = FORMATS[item.type](en ? { ...item, en: true, bins: en.bins ?? item.bins } : item, (ok, answer) => {
       if (ok === null) onFree?.({ item, answer });
       else {
-        if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true }); }
+        if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true, tries: 1 }); }
+        else if (!ok && untilRight && tries < 3) queue.push({ item, retry: true, tries: tries + 1 });
         onAnswer({ item, correct: ok, retry, hinted: !!answer?.hinted, wrote: answer?.mine?.[0], rare: !!(item.ortho && !item.noRare && ok && !retry && !answer?.hinted) });
       }
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
