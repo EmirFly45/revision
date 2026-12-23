@@ -319,3 +319,11 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .guide .d-pop { animation: evolve 1.6s ease .4s both; }
 .guide .heal { animation: heal 1.2s ease; }
 .arabic { font-family: "Geeza Pro", "Noto Naskh Arabic", "Arial", sans-serif; font-weight: 400; font-size: 1.1em; unicode-bidi: isolate; white-space: nowrap; }
+
+/* Oral : chaque mot se touche pour l'écouter lentement ; un seul mot à retravailler à la fois */
+.model .word { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; border-bottom: 3px dotted var(--primaire); padding: 0 .1em; min-height: 44px; cursor: pointer; border-radius: 4px; }
+.model .word.heard { background: var(--ok-fond); color: var(--ok-texte); border-bottom: 3px solid var(--ok-texte); }
+.model .word.missed { background: var(--faux-fond); color: var(--faux-texte); border-bottom: 3px wavy var(--faux-texte); }
+.card.focus { border: 3px solid var(--primaire); margin-top: .8rem; }
+.focus-word { font-size: 2rem; font-weight: 800; text-align: center; margin: .3rem 0; }
+.tries { font-weight: 700; }

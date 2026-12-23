@@ -62,7 +62,12 @@ export function oralSeries(root, sentences, lang, nextBtn) {
 
 function card(text, lang, next) {
   const code = lang.slice(0, 2), line = h('p', { class: 'model', lang: code });
-  const plain = () => line.replaceChildren(text); plain();
+  // Chaque mot se touche pour l'écouter lentement. Un mot déjà bien dit reste vert d'un essai à l'autre.
+  const WORDS = text.split(/\s+/), bare = w => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '');
+  const known = new Set(), tries = []; // known : numéros des mots déjà compris ; tries : mots compris à chaque essai de la phrase
+  let target = text, focus = null; // focus : le mot que l'on retravaille seul { i, word, tries }
+  const wordBtn = (w, k, cls = 'word') => bare(w) ? h('button', { type: 'button', class: cls, 'aria-label': `Écouter lentement : ${bare(w)}`, onclick: () => speak(bare(w), lang, true) }, w) : h('span', {}, w);
+  const plain = () => line.replaceChildren(...WORDS.flatMap((w, k) => [k ? ' ' : '', wordBtn(w, k, known.has(k) ? 'word heard' : 'word')])); plain();
   const level = h('i', {}), meter = h('div', { class: 'meter', hidden: true, 'aria-hidden': 'true' }, level);
   const say = h('p', { class: 'mic-state', 'aria-live': 'polite', hidden: true }), out = h('div', { class: 'oral-out', 'aria-live': 'polite' });
   const talk = h('button', { type: 'button', class: 'btn mic', onclick: () => { if (talk.disabled) return; active ? active() : start(); } }, icon('mic'), h('span', {}, 'Parler'));
@@ -74,17 +79,18 @@ function card(text, lang, next) {
   const live = on => { talk.classList.toggle('live', on); node.classList.toggle('listening', on); label(on ? 'J’ai fini de parler' : 'Parler encore'); if (!on) { active = null; meter.hidden = true; tell(null); } };
   const invite = () => next.classList.remove('soft');
   const again = () => { out.replaceChildren(); plain(); start(); };
-  const message = t => out.replaceChildren(h('p', {}, t));
+  const message = t => out.replaceChildren(target !== text && focus ? coach({ w: focus.word, k: focus.i }, t) : h('p', {}, t)); // en retravaillant un mot, la carte du mot reste là
   const current = me => me === attempt && node.isConnected;
   /** Arrête proprement l'essai en cours : micro, reconnaissance, minuteries. */
   const dispose = () => { attempt++; const c = cleanup; cleanup = null; c?.(); active = null; };
 
   // Sur iPhone, le micro et la reconnaissance doivent démarrer pendant le toucher lui-même :
   // aucune attente entre l'appui sur « Parler » et leur démarrage.
-  function start() {
+  function start(word = null) {
+    target = word ?? text; if (!word) focus = null;
     dispose();
     const me = attempt;
-    out.replaceChildren(); plain();
+    if (!word) { out.replaceChildren(); plain(); }
     silence();
     return !installed() && Reco() && canCorrect ? recognise(me) : record(me);
   }
@@ -106,7 +112,7 @@ function card(text, lang, next) {
     const finish = () => {
       if (!close()) return;
       live(false);
-      if (heard?.some(t => t.trim())) { empty = 0; return correct(compare(text, heard)); }
+      if (heard?.some(t => t.trim())) { empty = 0; return correct(compare(target, heard)); }
       if (++empty >= 2) { canCorrect = false; return message('Je n’ai rien entendu. Appuie sur « Parler encore » : cette fois, tu vas t’enregistrer, puis comparer avec le modèle.'); }
       message('Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
     };
@@ -117,7 +123,7 @@ function card(text, lang, next) {
     r.onresult = e => {
       wake();
       const all = [...e.results], first = all.map(x => x[0].transcript).join(' ').trim();
-      if (first) { tell('🔴 Je t’entends, continue !'); paint(compare(text, [first]), true); }
+      if (first) { tell('🔴 Je t’entends, continue !'); if (target === text) paint(compare(text, [first]), true); }
       heard = all.length === 1 ? [...all[0]].map(a => a.transcript) : [first];
     };
     r.onerror = e => {
@@ -137,18 +143,60 @@ function card(text, lang, next) {
 
   // Les mots compris deviennent verts dans la phrase. À la fin, un mot rouge se touche pour l'écouter.
   function paint(res, during = false) {
-    line.replaceChildren(...res.words.flatMap((w, k) => [k ? ' ' : '', w.silent || (during && !w.ok) ? h('span', {}, w.text)
-      : w.ok ? h('span', { class: 'heard' }, w.text)
-        : h('button', { type: 'button', class: 'missed', 'aria-label': `Écouter : ${w.text}`, onclick: () => speak(w.text.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''), lang) }, w.text)]));
+    line.replaceChildren(...res.words.flatMap((w, k) => {
+      const ok = w.ok || known.has(k);
+      return [k ? ' ' : '', w.silent ? h('span', {}, w.text) : wordBtn(w.text, k, ok ? 'word heard' : during ? 'word' : 'word missed')];
+    }));
   }
   function correct(res) {
+    if (target !== text) return wordResult(res);
+    res.words.forEach((w, k) => { if (w.ok && !w.silent) known.add(k); });
+    tries.push(known.size);
     paint(res);
-    const all = !res.missed.length;
+    const total = res.total, missed = WORDS.map((w, k) => ({ w: bare(w), k })).filter(x => x.w && !known.has(x.k));
+    const all = !missed.length;
     out.replaceChildren(h('div', { class: `feedback ${all ? 'yes' : 'learn'}` },
       h('strong', {}, all ? '✅ Bravo ! J’ai compris tous les mots.' : `J’ai compris ${res.good} mot${res.good > 1 ? 's' : ''} sur ${res.total}.`),
-      all ? h('p', {}, 'Tu peux passer à la suite.') : h('p', {}, '🟩 Les mots en vert sont compris. 🟥 Touche un mot rouge pour l’écouter, puis appuie sur « Parler encore ». Le téléphone peut aussi se tromper : après deux essais, tu peux continuer.')));
+      progress(total),
+      all ? h('p', {}, 'Tu peux passer à la suite.') : h('p', {}, '🟩 Les mots en vert sont justes. Ils restent verts. Touche un mot pour l’écouter lentement.')),
+      all ? '' : coach(missed[0]));
     invite();
     out.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Les progrès d'un essai à l'autre : « Essai 1 : 2 mots · Essai 2 : 4 mots sur 5 ». */
+  function progress(total, now = null) {
+    if (tries.length < 2 && now == null) return null;
+    return h('p', { class: 'tries' }, '📈 ', [...tries.map((n, k) => `Essai ${k + 1} : ${n}`), ...(now == null ? [] : [`Maintenant : ${now}`])].join(' · '), ` mots justes sur ${total}`);
+  }
+
+  /** Un seul mot à retravailler : l'écouter lentement, puis le dire tout seul. Jamais toute la phrase à refaire. */
+  function coach(m, note = null) {
+    focus = { i: m.k, word: m.w, tries: focus?.i === m.k ? focus.tries : 0 };
+    const sayIt = h('button', { type: 'button', class: 'btn mic word-mic', onclick: () => { if (talk.disabled) return; active ? active() : start(focus.word); } }, icon('mic'), h('span', {}, 'Dire ce mot'));
+    return h('section', { class: 'card focus' }, note ? h('p', {}, note) : null,
+      h('h3', {}, '🎯 Un mot à travailler'), h('p', { class: 'focus-word', lang: lang.slice(0, 2) }, m.w),
+      listen(m.w, lang, 'Écouter le mot'), h('p', { class: 'hint' }, '1. Écoute le mot lentement. 2. Appuie sur « Dire ce mot » et dis-le tout seul.'), sayIt,
+      h('p', { class: 'hint' }, 'Tu peux aussi redire toute la phrase avec « Parler encore », si tu veux.'));
+  }
+
+  function nextMissed(note) {
+    const left = WORDS.map((w, k) => ({ w: bare(w), k })).filter(x => x.w && !known.has(x.k) && x.k !== focus?.i);
+    plain();
+    if (!left.length && !WORDS.some((w, k) => bare(w) && !known.has(k)))
+      return out.replaceChildren(h('div', { class: 'feedback yes' }, h('strong', {}, '✅ Bravo ! Tous les mots sont justes maintenant.'), progress(WORDS.filter(w => bare(w)).length, known.size), h('p', {}, 'Tu peux passer à la suite.')));
+    const m = left[0] ?? WORDS.map((w, k) => ({ w: bare(w), k })).find(x => x.w && !known.has(x.k));
+    focus = null;
+    out.replaceChildren(coach(m, note));
+  }
+
+  function wordResult(res) {
+    target = text;
+    focus.tries++;
+    if (res.good === res.total) { known.add(focus.i); return nextMissed(`✅ Bravo ! « ${focus.word} » est juste.`); }
+    if (focus.tries >= 3) return nextMissed(`Ce mot est difficile. Ce n’est pas grave : tu le retravailleras une autre fois.`);
+    const f = focus, again = coach({ w: f.word, k: f.i }, 'Presque ! Écoute encore le mot lentement, puis redis-le.');
+    focus = f; out.replaceChildren(again);
   }
 
   // 2. Sinon : on s'enregistre, puis on compare avec le modèle.
@@ -216,7 +264,7 @@ function card(text, lang, next) {
     if (heard == null) return self(blob, 'La correction n’a pas marché cette fois.');
     if (!/\p{L}/u.test(heard) || /^\s*[[(]/.test(heard)) return message('Je n’ai pas compris de mots. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
     out.dataset.heard = heard; // pour les essais automatiques
-    const res = compare(text, [heard]);
+    const res = compare(target, [heard]);
     // Dans le silence, le moteur invente parfois une phrase : sans voix mesurée et sans mot juste, rien n'a été dit.
     if (silent && !res.good) return message('Je n’ai rien entendu. Approche le téléphone, appuie sur « Parler encore », puis parle fort.');
     correct(res);
@@ -232,7 +280,7 @@ function card(text, lang, next) {
     audio.onended = () => { playing.textContent = ''; };
     out.replaceChildren(h('div', { class: 'feedback learn' }, h('strong', {}, 'Compare ta voix avec le modèle.'),
       h('p', {}, `${why ? why + ' ' : ''}C’est toi qui compares, seul ou avec un adulte.`),
-      btn('1. Écouter le modèle', () => { audio.pause(); speak(text, lang); }, 'soft'),
+      btn('1. Écouter le modèle', () => { audio.pause(); speak(target, lang, target !== text); }, 'soft'),
       btn('2. Écouter ma voix', () => { stop(); audio.currentTime = 0; playing.textContent = 'Tu entends ta voix…'; audio.play().catch(() => { playing.textContent = 'La lecture n’a pas démarré. Appuie encore une fois.'; }); }, 'soft'), playing,
       h('strong', {}, 'Est-ce que les deux se ressemblent ?'),
       h('div', { class: 'row' }, btn('Oui', () => { audio.pause(); message('✅ Très bien ! Tu peux passer à la suite.'); invite(); next.scrollIntoView({ block: 'center' }); }), btn('Non, je recommence', () => { audio.pause(); again(); }, 'soft'))));
