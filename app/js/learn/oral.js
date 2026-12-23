@@ -18,7 +18,10 @@ export function compare(sentence, hypotheses) {
   return { ...best, good: score(best.words), total: spoken.length, missed: [...new Set(spoken.filter(w => !w.ok).map(w => w.text.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '')))] };
 }
 
-const Reco = () => globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
+// Sur iPhone, dans l'app ouverte depuis l'écran d'accueil, la reconnaissance de Safari peut ne jamais démarrer :
+// le bouton semble ne rien faire. Là, on enregistre toujours la voix (corrigée par le téléphone si la correction est installée).
+const iosHome = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && (navigator.standalone === true || matchMedia?.('(display-mode: standalone)').matches);
+const Reco = () => iosHome() ? null : globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 let canCorrect = true, empty = 0; // sur certains téléphones, la reconnaissance existe mais ne répond pas
 
 // Le micro est ouvert pour un essai, puis fermé : sur iPhone, tant qu'il est ouvert, le son sort tout bas
@@ -27,7 +30,11 @@ let mic = null;
 async function openMic() {
   if (mic?.active && mic.getAudioTracks().every(t => t.readyState === 'live' && t.enabled && !t.muted)) return mic;
   mic?.getTracks().forEach(t => t.stop());
-  mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+  // Si le téléphone ne répond jamais (autorisation bloquée), on n'attend pas plus de 8 secondes.
+  let late = false;
+  const ask = navigator.mediaDevices.getUserMedia({ audio: true });
+  ask.then(st => { if (late) st.getTracks().forEach(t => t.stop()); }, () => {}); // arrivé trop tard : le micro est refermé tout de suite
+  mic = await Promise.race([ask, new Promise((_, no) => setTimeout(() => { late = true; no(Error('micro trop long')); }, 8000))]);
   return mic;
 }
 /** Avant d'ouvrir le micro : couper tout de suite la voix (« Écouter la phrase », « Lentement »), sans attendre. */
@@ -150,8 +157,9 @@ function card(text, lang, next) {
     try { ctx = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); ctx.resume?.().catch?.(() => {}); } catch { ctx = null; } // créé pendant le toucher : sinon l'iPhone le laisse en pause
     const closeCtx = () => { if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {}); };
     talk.disabled = true; // le temps que le micro s'ouvre
+    tell('🎤 J’ouvre le micro…');
     try { stream = await openMic(); talk.disabled = false; }
-    catch { talk.disabled = false; closeCtx(); if (!current(me)) return; message('Le micro n’est pas disponible. Un adulte peut l’autoriser dans les réglages du téléphone. Tu peux aussi lire la phrase à voix haute, puis continuer.'); return invite(); }
+    catch { talk.disabled = false; closeCtx(); if (!current(me)) return; tell(null); message('Le micro n’est pas disponible. Un adulte peut l’autoriser dans les réglages du téléphone. Tu peux aussi lire la phrase à voix haute, puis continuer.'); return invite(); }
     if (!current(me)) return closeCtx();
     let rec;
     try { rec = new MediaRecorder(stream); }
