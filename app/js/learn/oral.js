@@ -252,6 +252,6 @@ function offerBox() {
     try { await install(p => { t.textContent = p < 99 ? `Téléchargement : ${p} %` : 'Je prépare la correction…'; }); box.replaceChildren(h('p', {}, '✅ La correction est prête. Appuie sur « Parler ».')); }
     catch { t.textContent = 'L’installation n’a pas marché. Vérifie la connexion, puis essaie encore.'; box.append(go); }
   }, 'soft');
-  box.append(h('p', {}, `Le téléphone peut apprendre à corriger ta voix. Il doit télécharger ${SIZE} Mo, une seule fois. Utilise le Wi-Fi. Ta voix reste sur ce téléphone.`), go);
+  box.append(h('p', {}, `Le téléphone peut corriger tout seul ce que tu dis. Il doit télécharger ${SIZE} Mo, une seule fois, sur ce téléphone. Utilise le Wi-Fi. Il n’apprend pas une voix : il comprend tout le monde, et rien de ta voix n’est gardé.`), go);
   return box;
 }
