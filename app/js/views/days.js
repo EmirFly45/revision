@@ -3,6 +3,24 @@
 import { h, add, btn, plural } from '../core/ui.js';
 import { list } from '../core/store.js';
 import { days, dayKey, streak } from '../core/foxes.js';
+import { ENGLISH1 } from '../content/english1.js';
+import { COURS } from '../content/vocab-cours.js';
+import { EXAMPLES } from '../content/lessons.js';
+
+/**
+ * Tout le travail de l'élève : les réponses aux questions, et aussi les étapes de leçon terminées
+ * (fiche, cartes, oral…) qui n'ont pas de question. Une leçon travaillée un jour compte pour une série ce jour-là.
+ */
+function work() {
+  const known = new Map([...ENGLISH1, ...COURS, ...EXAMPLES, ...list('lesson')].map(l => [l.id, l]));
+  const steps = list('step').filter(s => s.day && known.has(s.lessonId)).map(s => {
+    const [y, m, d] = s.day.split('-').map(Number), noon = new Date(y, m - 1, d, 12).getTime(), l = known.get(s.lessonId);
+    return { at: dayKey(s.updatedAt) === s.day ? s.updatedAt : noon, sessionId: `lecon:${s.day}:${s.lessonId}`, lessonTitle: l.title, subject: l.subject, mode: 'preparation', step: true };
+  });
+  // Une leçon déjà comptée par ses questions ce jour-là n'est pas comptée deux fois.
+  const atts = list('attempt'), seen = new Set(atts.map(a => `${dayKey(a.at)}:${a.lessonId}`));
+  return [...atts, ...steps.filter(s => !seen.has(`${dayKey(s.at)}:${s.sessionId.split(':').slice(2).join(':')}`))];
+}
 
 const WEEK = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -19,7 +37,7 @@ function streakText(st) {
 
 /** Les 7 jours de la semaine en cours, du lundi au dimanche. */
 export function weekStrip() {
-  const all = list('attempt'), d = days(all), st = streak(all), now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7, 12);
+  const all = work(), d = days(all), st = streak(all), now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7, 12);
   const today = dayKey(Date.now());
   return h('a', { class: 'card week', href: '#/series' },
     h('h2', {}, '🗓️ Mes séries de la semaine'),
@@ -34,7 +52,7 @@ export function weekStrip() {
 
 /** Calendrier d'un mois : chaque jour montre le nombre de séries ; un toucher montre le détail. */
 export function calendar({ parent = false } = {}) {
-  const all = list('attempt'), d = days(all), today = dayKey(Date.now()), box = h('div', { class: 'calendar' });
+  const all = work(), d = days(all), today = dayKey(Date.now()), box = h('div', { class: 'calendar' });
   let month = new Date(); month = new Date(month.getFullYear(), month.getMonth(), 1, 12);
   let chosen = d.has(today) ? today : null;
   const detail = h('div', { class: 'day-detail', 'aria-live': 'polite' });
@@ -44,8 +62,8 @@ export function calendar({ parent = false } = {}) {
     detail.replaceChildren(h('h3', {}, longDate(key).replace(/^./, c => c.toUpperCase())),
       list.length ? h('ul', { class: 'list' }, list.map(s => h('li', {},
         h('strong', {}, s.title), ' : ',
-        s.total ? `${plural(s.good, 'bonne réponse', 'bonnes réponses')} du premier coup sur ${s.total}` : plural(s.questions, 'réponse', 'réponses'),
-        parent ? ` (à ${hour(s.start)}, ${plural(s.questions, 'réponse', 'réponses')} avec les reprises)` : ''))) : h('p', {}, 'Pas de série ce jour-là. C’est un jour de repos.'));
+        s.total ? `${plural(s.good, 'bonne réponse', 'bonnes réponses')} du premier coup sur ${s.total}` : s.id.startsWith('lecon:') ? plural(s.questions, 'étape de la leçon faite', 'étapes de la leçon faites') : plural(s.questions, 'réponse', 'réponses'),
+        parent ? (s.id.startsWith('lecon:') ? ` (vers ${hour(s.start)})` : ` (à ${hour(s.start)}, ${plural(s.questions, 'réponse', 'réponses')} avec les reprises)`) : ''))) : h('p', {}, 'Pas de série ce jour-là. C’est un jour de repos.'));
     draw();
   };
   const draw = () => {
@@ -76,12 +94,12 @@ export function calendar({ parent = false } = {}) {
 
 /** Bloc complet : la suite en cours, la meilleure, puis le calendrier. */
 export function seriesSection({ parent = false } = {}) {
-  const all = list('attempt'), st = streak(all);
+  const all = work(), st = streak(all);
   const tile = (label, value) => h('div', { class: 'stat' }, h('span', {}, label), h('strong', {}, String(value)));
   return h('section', { class: 'card series' }, h('h2', {}, parent ? '🗓️ Séries jour par jour' : '🗓️ Mes séries jour par jour'),
     h('p', {}, streakText(st)),
     h('div', { class: 'tiles-stat' }, tile('Jours de suite', st.current), tile('Meilleure suite', st.best), tile('Jours travaillés en tout', st.total), tile('Séries aujourd’hui', st.today)),
-    parent ? h('p', { class: 'hint' }, 'Une série est une suite de questions faite d’un coup. Touchez un jour pour voir le détail. Un jour sauté ne retire rien : la suite recommence simplement.') : null,
+    parent ? h('p', { class: 'hint' }, 'Une série est une suite de questions faite d’un coup, ou une leçon travaillée (fiche, cartes, oral…). Touchez un jour pour voir le détail. Un jour sauté ne retire rien : la suite recommence simplement.') : null,
     calendar({ parent }));
 }
 
