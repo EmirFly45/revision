@@ -9,7 +9,8 @@ export function linesToText(lines) {
 }
 
 /** canvases : images nettes. Renvoie le texte et la liste des mots que la machine n'est pas sûre d'avoir lus. */
-export async function readPages(canvases, langs, onProgress = () => {}) {
+/** retry : autre version d'une page, essayée quand la page est mal lue ; on garde la meilleure lecture. */
+export async function readPages(canvases, langs, onProgress = () => {}, retry = null) {
   const { default: T } = await import('../../vendor/tesseract/tesseract.esm.min.js');
   let page = 0;
   const worker = await T.createWorker(langs, 1, {
@@ -17,15 +18,20 @@ export async function readPages(canvases, langs, onProgress = () => {}) {
     logger: m => m.status === 'recognizing text' && onProgress((page + m.progress) / canvases.length),
   });
   try {
-    const texts = [], doubtful = new Set();
+    const texts = [], doubtful = new Set(), conf = [];
     for (const c of canvases) {
-      const { data } = await worker.recognize(c, {}, { text: true, blocks: true });
+      let { data } = await worker.recognize(c, {}, { text: true, blocks: true });
+      if (retry && (data.confidence ?? 0) < 70) {
+        const again = (await worker.recognize(retry(c), {}, { text: true, blocks: true })).data;
+        if ((again.confidence ?? 0) > (data.confidence ?? 0) + 3) data = again;
+      }
+      conf.push(data.confidence ?? 0);
       const paras = (data.blocks ?? []).flatMap(b => b.paragraphs);
       texts.push(linesToText(paras.flatMap(p => p.lines).map(l => ({ text: l.text, y0: l.bbox.y0, y1: l.bbox.y1 }))));
       for (const p of paras) for (const l of p.lines) for (const w of l.words)
         if (w.confidence < 75 && /\p{L}/u.test(w.text)) doubtful.add(w.text.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''));
       page++;
     }
-    return { text: texts.join('\n\n').trim(), doubtful: [...doubtful].filter(Boolean) };
+    return { text: texts.join('\n\n').trim(), doubtful: [...doubtful].filter(Boolean), confidence: Math.round(conf.reduce((a, b) => a + b, 0) / Math.max(1, conf.length)) };
   } finally { await worker.terminate(); }
 }

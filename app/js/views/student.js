@@ -3,6 +3,8 @@ import { list, get, save, remove, uid, device, child } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
 import { ENGLISH1 } from '../content/english1.js';
 import { COURS } from '../content/vocab-cours.js';
+import { LINA_FR } from '../content/lina-fr.js';
+import { withExtras } from '../learn/extras.js';
 import { subject, SUBJECTS } from '../content/subjects.js';
 import { fullLesson, pairOf } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
@@ -23,8 +25,8 @@ import { shrinkPhoto } from '../import/photo.js';
 
 // Les leçons d'exemple servent seulement à essayer l'application : cachées tant que le parent ne les montre pas.
 export const showExamples = () => get('reglages')?.examples === true;
-// Les leçons intégrées (livre d'anglais de 1re secondaire, vocabulaire du cours) sont celles de Mehdi.
-const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS] : [];
+// Leçons intégrées : livre d'anglais et vocabulaire du cours pour Mehdi ; fiches de français de la farde pour Lina.
+const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS] : child() === 'lina' ? LINA_FR.map(l => withExtras(l)) : [];
 export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...builtIn(), ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
@@ -212,13 +214,13 @@ const STEP = {
   },
 
   questions(root, l, { finish }) {
-    const items = pickItems(l.items, list('attempt').filter(a => a.lessonId === l.id)), sessionId = uid();
+    const items = pickItems(l.items, list('attempt').filter(a => a.lessonId === l.id), child() === 'lina' ? 8 : 6), sessionId = uid();
     if (trying()) add(root, h('p', { class: 'info' }, PARENT_NOTE));
     else if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
     const box = h('div', {}); add(root, box);
     runSeries(box, items, {
       english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [], reward: !trying(),
-      onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId }),
+      onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId, ...(item.extra && { extra: true }) }),
       onFree: ({ item, answer }) => trying() || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
       onEnd: ({ good, total, gained, cured }) => { if (!trying()) save('step', stepId(l.id, 'questions'), { lessonId: l.id, step: 'questions', day: dayKey() }); box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
         l.mode === 'preparation' ? null : endNote({ good, total }, sessionId),

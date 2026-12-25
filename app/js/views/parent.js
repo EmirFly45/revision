@@ -1,5 +1,7 @@
 import { h, add, s, accordion, btn, plural, fmtDate } from '../core/ui.js';
-import { list, get, remove, childName } from '../core/store.js';
+import { list, get, remove, childName, child } from '../core/store.js';
+import { LINA_FR } from '../content/lina-fr.js';
+import { withExtras, extrasWanted } from '../learn/extras.js';
 import { SUBJECTS } from '../content/subjects.js';
 import { totals, counted, evolution, weekly, byLesson, toReview, DAY } from '../core/score.js';
 import { badge, stat } from './student.js';
@@ -34,6 +36,7 @@ export function dashboard(root) {
     if (mine.length) { const ev = evolution(mine); add(root, h('section', { class: 'card' }, h('div', { class: 'row tight' }, badge(sub.id), trend(ev)), h('p', {}, explain(ev)))); }
   }
 
+  if (child() === 'lina') add(root, extrasCard(attempts));
   add(root, notesSection(true), parentWords(), parentSpelling(), seriesSection({ parent: true }), parentFoxes());
 
   const weak = toReview(attempts.filter(a => a.subject !== 'en' || !a.lessonId.startsWith('lecon-'))); // en anglais, seulement le livre
@@ -83,4 +86,14 @@ function chart(attempts) {
     h('p', { class: 'legend' }, series.map(({ sub }) => h('span', {}, h('i', { style: `background:var(--${sub.css})` }), sub.label))), svg, tip,
     accordion('Voir les chiffres dans un tableau', h('table', { class: 'data' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Semaine finissant le'), series.map(q => h('th', { scope: 'col' }, q.sub.label)))),
       h('tbody', {}, weeks.map((w, i) => h('tr', {}, h('td', {}, label(w)), series.map(q => h('td', {}, q.data[i].total ? `${q.data[i].rate} % (${q.data[i].correct} sur ${q.data[i].total})` : 'Pas de question'))))))));
+}
+
+/** Questions « En plus » (programme de 5e) : où elles sont proposées, où elles attendent. */
+function extrasCard(attempts) {
+  const off = LINA_FR.map(l => withExtras(l, attempts)).filter(l => l.extrasOff === 'difficile');
+  return h('section', { class: 'card' }, h('h2', {}, '⭐ Questions « En plus »'),
+    h('p', {}, 'Elles viennent du programme de 5e primaire, pas des fiches de la classe. Lina les voit avec l’étiquette « En plus ».'),
+    !extrasWanted() ? h('p', {}, 'Elles sont retirées pour le moment (Réglages, Affichage).')
+      : off.length ? [h('p', {}, 'Mises de côté parce que la leçon est encore difficile :'), h('ul', { class: 'list' }, off.map(l => h('li', {}, l.title)))]
+      : h('p', {}, 'Elles sont proposées dans toutes les leçons de français.'));
 }

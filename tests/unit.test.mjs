@@ -440,3 +440,42 @@ test('orthographe : mots simples, syllabes puis lettres, miel seulement sans aid
   assert.equal(h.by.miel, 1); assert.equal(h.by.ecrire, 1);
   assert.equal(fedTotal({ miel: 1, ecrire: 1 }), 3, 'le miel compte double');
 });
+
+test('une page couchée ou à l’envers est remise à l’endroit, et le texte blanc sur couleur devient noir sur blanc', async () => {
+  const { textTurn, rotateQuarter, inkMap } = await import('../app/js/import/scanner.js');
+  const w = 600, h = 800, d = new Uint8ClampedArray(w * h * 4).fill(255);
+  const box = (x, y, bw, bh, c = 20) => { for (let yy = y; yy < y + bh; yy++) for (let xx = x; xx < x + bw; xx++) { const i = (yy * w + xx) * 4; d[i] = d[i + 1] = d[i + 2] = c; } };
+  // Fausses lignes de texte : des lettres hautes (l, d) montent, quelques-unes (p, g) descendent.
+  for (let l = 0; l < 25; l++) { let x = 40; for (let c = 0; c < 30; c++) { const up = c % 4 === 0, down = c % 9 === 0; box(x, 40 + l * 28 - (up ? 6 : 0), 7, 10 + (up ? 6 : 0) + (down ? 5 : 0)); x += c % 6 === 5 ? 19 : 11; } }
+  const page = { width: w, height: h, data: d };
+  for (const q of [0, 1, 2, 3]) assert.equal((textTurn(rotateQuarter(page, q)) + q) % 4, 0, `page tournée de ${q} quart(s)`);
+  const tiny = { width: 3, height: 2, data: new Uint8ClampedArray([1, 0, 0, 255, 2, 0, 0, 255, 3, 0, 0, 255, 4, 0, 0, 255, 5, 0, 0, 255, 6, 0, 0, 255]) };
+  assert.deepEqual([...rotateQuarter(tiny, 1).data].filter((_, i) => i % 4 === 0), [4, 1, 5, 2, 6, 3]);
+  // Texte blanc sur une bulle verte.
+  const W = 300, H = 120, g = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) { g[i * 4] = 40; g[i * 4 + 1] = 150; g[i * 4 + 2] = 80; g[i * 4 + 3] = 255; }
+  for (let y = 50; y < 62; y++) for (let x = 100; x < 104; x++) { const i = (y * W + x) * 4; g[i] = g[i + 1] = g[i + 2] = 250; }
+  const ink = inkMap({ width: W, height: H, data: g }).data;
+  assert.ok(ink[(55 * W + 102) * 4] < 100, 'la lettre devient foncée');
+  assert.ok(ink[(20 * W + 30) * 4] > 200, 'le fond devient blanc');
+});
+
+test('les leçons de français de Lina suivent sa farde, avec des explications et des questions « En plus » repérables', async () => {
+  const { LINA_FR } = await import('../app/js/content/lina-fr.js');
+  const { struggling } = await import('../app/js/learn/extras.js');
+  assert.deepEqual(LINA_FR.map(l => l.book.split(' ').at(-1)), ['I.1', 'I.2', 'I.3', 'II.1', 'II.2', 'II.3', 'II.4', 'III.1', 'III.2', 'III.3', 'IV.1']);
+  assert.equal(new Set(LINA_FR.map(l => l.id)).size, LINA_FR.length);
+  for (const l of LINA_FR.map(fullLesson)) {
+    assert.ok(l.fiche.length >= 2 && l.items.length >= 9, l.title);
+    assert.ok(l.items.some(i => i.extra) && l.items.some(i => !i.extra), `${l.title} : questions de la fiche et questions en plus`);
+    assert.equal(new Set(l.items.map(i => i.id)).size, l.items.length, `${l.title} : identifiants uniques`);
+    for (const i of l.items) {
+      for (const t of [i, i.alt].filter(Boolean)) assert.deepEqual(lintItem(t), [], `${l.title} / ${t.q}`);
+      if (i.alt) { assert.equal(i.alt.id, i.id); assert.equal(i.alt.notion, i.notion); const k = t => JSON.stringify([t.q, t.answer, t.pairs, t.cards]); assert.notEqual(k(i.alt), k(i)); }
+    }
+  }
+  const a = (correct, extra, k) => ({ lessonId: 'x', correct, extra, retry: false, at: k });
+  assert.equal(struggling('x', [a(true, true, 1), a(false, true, 2), a(false, true, 3), a(false, true, 4)]), true, 'trop d’erreurs sur les questions en plus');
+  assert.equal(struggling('x', [a(true, true, 1), a(true, true, 2), a(false, true, 3), a(true, true, 4)]), false);
+  assert.equal(struggling('x', [1, 2, 3, 4, 5, 6].map(k => a(k === 1, false, k))), true, 'la leçon elle-même est difficile');
+});

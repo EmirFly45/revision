@@ -4,6 +4,7 @@ import { listen, speak, stop, isMuted } from './voice.js';
 import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
 import { foodOf } from '../core/foxes.js';
+import { EXTRA_TAG } from './extras.js';
 import { gainLine, companion, readQuestionOn } from '../views/foxes.js';
 
 const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
@@ -325,7 +326,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
   function show() {
     stop();
     if (i >= queue.length) return onEnd({ good, total: first, gained, cured: buddy.cured });
-    const { item, retry, tries = 0 } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
+    const { item, retry, tries = 0, other } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
     if (item.intro && !queue[i].seen) {
       queue[i].seen = true;
       root.replaceChildren(bar(i, queue.length, english ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show, english));
@@ -337,7 +338,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
     const body = FORMATS[item.type](en ? { ...shownItem, en: true, bins: en.bins ?? item.bins } : shownItem, (ok, answer) => {
       if (ok === null) onFree?.({ item, answer });
       else {
-        if (!retry) { first++; if (ok) good++; else queue.push({ item, retry: true, tries: 1 }); }
+        if (!retry) { first++; if (ok) good++; else queue.push({ item: item.alt ?? item, retry: true, tries: 1, other: !!item.alt }); } // la question revient, posée autrement si possible
         else if (!ok && untilRight && tries < 3) queue.push({ item, retry: true, tries: tries + 1 });
         onAnswer({ item, correct: ok, retry, hinted: !!answer?.hinted, wrote: answer?.mine?.[0], rare: !!(item.ortho && !item.noRare && ok && !retry && !answer?.hinted && !answer?.almost) });
       }
@@ -360,7 +361,8 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
     buddy.start(i, queue.length, retry, item, readQ);
     root.replaceChildren(bar(i, queue.length, en ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), buddy.node,
       h('section', { class: 'card question' },
-        retry && h('p', { class: 'tag', lang: en ? 'en' : null }, TIPS.retry[en ? 1 : 0]),
+        retry && h('p', { class: 'tag', lang: en ? 'en' : null }, other ? 'On revoit la même notion, posée autrement.' : TIPS.retry[en ? 1 : 0]),
+        item.extra && h('p', { class: 'tag' }, EXTRA_TAG),
         item.showPic && item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
         en ? englishHead(item, en, retry) : item.audio ? [h('h2', {}, item.q), wordToHear(item.audio)] : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
           item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null)],

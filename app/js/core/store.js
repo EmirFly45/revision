@@ -46,8 +46,10 @@ export async function saveFor(c, kind, short, data) {
   schedule(1500);
   return view(r);
 }
-export async function remove(short) {
-  const id = full(short), prev = cache.get(id);
+export const remove = short => removeFor(child(), short);
+
+export async function removeFor(c, short) {
+  const id = prefix(c) + short, prev = cache.get(id);
   if (!prev) return;
   const r = { ...prev, deleted: true, dirty: true, updated_at: Math.max(Date.now(), prev.updated_at + 1) };
   cache.set(id, r);

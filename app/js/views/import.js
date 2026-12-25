@@ -1,8 +1,9 @@
 // Ajouter un cours : classer -> photographier ou choisir un PDF -> vérifier -> relire le texte -> leçon prête.
 import { h, add, s, btn, accordion, toast, ask, download, plural } from '../core/ui.js';
-import { list, get, save, saveFor, remove, saveFile, getFile, syncNow, uid, device, child, setChild, CHILDREN, childName } from '../core/store.js';
+import { list, get, save, saveFor, remove, removeFor, saveFile, getFile, syncNow, uid, device, child, setChild, CHILDREN, childName } from '../core/store.js';
 import { SUBJECTS, subject } from '../content/subjects.js';
-import { detectCorners, rectify, enhance, legibility, validQuad } from '../import/scanner.js';
+import { rectify, enhance, legibility, validQuad, rotateQuarter, inkMap } from '../import/scanner.js';
+import { findPage, makePage } from '../import/scan.js';
 import { loadPhoto, pixels, toCanvas, resized, toJpeg } from '../import/photo.js';
 import { buildPdf, openPdf, renderPage, extractText } from '../import/pdf.js';
 import { readPages } from '../import/ocr.js';
@@ -74,12 +75,16 @@ export function addView(root) {
     nextShot();
   }
   async function auto(file, shot) {
-    const src = await loadPhoto(file);
-    let q, found = true;
-    if (shot) { const W = src.width - 1, H = src.height - 1; q = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; }
-    else { const small = resized(src, 320), k = src.width / small.width, det = detectCorners(pixels(small)); found = det.found; q = det.corners.map(p => ({ x: p.x * k, y: p.y * k })); }
-    const flat = rectify(pixels(src), q), verdict = legibility(flat), page = toCanvas(shot ? flat : enhance(flat));
-    return { canvas: resized(page, 600), jpeg: await toJpeg(page), width: page.width, height: page.height, file, shot, q, warn: !found || !verdict.ok };
+    const src = await loadPhoto(file), { found, q } = findPage(src, shot), { canvas: page, verdict, turn } = makePage(src, q, shot);
+    return { canvas: resized(page, 600), jpeg: await toJpeg(page), width: page.width, height: page.height, file, shot, q, turn, warn: !found || !verdict.ok };
+  }
+  // Un quart de tour de plus, dans le sens des aiguilles d'une montre (si la page n'a pas été remise à l'endroit).
+  async function turnPage(i) {
+    const p = pages[i];
+    root.replaceChildren(busy('La page tourne…')); await paint();
+    const { canvas: page } = makePage(await loadPhoto(p.file), p.q, p.shot, ((p.turn ?? 0) + 1) % 4);
+    pages[i] = { ...p, canvas: resized(page, 600), jpeg: await toJpeg(page), width: page.width, height: page.height, turn: ((p.turn ?? 0) + 1) % 4 };
+    summary();
   }
   async function photo(file) { if (file && ready()) { queue = [{ file, shot: false }]; total = 1; nextShot(); } else form(); }
   // Réglage manuel d'une page déjà dans la liste.
@@ -98,7 +103,7 @@ export function addView(root) {
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'overlay' }, poly, handles);
     const keep = btn('Les coins sont bien placés', async () => {
       root.replaceChildren(busy('La page est redressée et rendue plus nette…')); await paint();
-      const flat = rectify(pixels(src), q), verdict = legibility(flat);
+      const flat = rotateQuarter(rectify(pixels(src), q), pages[editing]?.turn ?? 0), verdict = legibility(flat);
       const img = shot ? flat : enhance(flat);
       review(src, q, toCanvas(img), shot ? shotAdvice(verdict) : verdict, shot);
     });
@@ -149,7 +154,7 @@ export function addView(root) {
     root.replaceChildren(h('h1', {}, plural(pages.length, 'page est prête', 'pages sont prêtes')),
       h('div', { class: 'choices' }, h('label', { class: 'btn' }, '📷 Photo de la page suivante', more), btn('✅ J’ai fini : créer le cours', () => store(buildPdf(pages), pages.length), 'soft')),
       warn ? h('p', { class: 'info' }, `⚠️ ${plural(warn, 'page est peut-être mal cadrée ou floue', 'pages sont peut-être mal cadrées ou floues')}. Appuie sur « Régler » si besoin, ou continue.`) : '',
-      h('div', { class: 'thumbs' }, pages.map((p, i) => h('figure', {}, resized(p.canvas, 300), h('figcaption', {}, `${p.warn ? '⚠️ ' : ''}Page ${i + 1}`), btn('Régler', () => fix(i), 'soft small'), i ? btn('Mettre avant', () => { pages.splice(i - 1, 0, ...pages.splice(i, 1)); summary(); }, 'soft small') : '', btn('Retirer', () => { pages.splice(i, 1); pages.length ? summary() : form(); }, 'soft small')))),
+      h('div', { class: 'thumbs' }, pages.map((p, i) => h('figure', {}, resized(p.canvas, 300), h('figcaption', {}, `${p.warn ? '⚠️ ' : ''}Page ${i + 1}`), h('div', { class: 'tools' }, btn('↻ Tourner', () => turnPage(i), 'soft small'), btn('Régler', () => fix(i), 'soft small'), i ? btn('◀ Avant', () => { pages.splice(i - 1, 0, ...pages.splice(i, 1)); summary(); }, 'soft small') : '', btn('Retirer', () => { pages.splice(i, 1); pages.length ? summary() : form(); }, 'soft small'))))),
       h('div', { class: 'choices' }, h('label', { class: 'btn soft' }, 'Ajouter des photos déjà prises', h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onchange: e => photos([...e.target.files]) })), capturePick('Ajouter des captures d’écran'), btn('✅ J’ai fini : créer le cours', () => store(buildPdf(pages), pages.length))));
     scrollTo(0, 0);
   }
@@ -197,7 +202,9 @@ export async function checkView(root, id, alive) {
       if (text.replace(/\s/g, '').length < 15 * doc.numPages) { // PDF composé d'images : lecture optique
         const canvases = [];
         for (let n = 1; n <= doc.numPages; n++) canvases.push(await renderPage(doc, n, 1700));
-        ({ text, doubtful } = await readPages(canvases, subject(d.subject).ocr, p => { msg.textContent = `Lecture du texte : ${Math.round(p * 100)} %`; }));
+        // Fiches en couleur : si une page est mal lue, on la relit avec l'encre seule (texte blanc sur bulle, surligneur…).
+        const inkOnly = c => toCanvas(inkMap(pixels(c)));
+        ({ text, doubtful } = await readPages(canvases, subject(d.subject).ocr, p => { msg.textContent = `Lecture du texte : ${Math.round(p * 100)} %`; }, inkOnly));
         source = 'photo';
       }
       await save('document', id, { ...get(id), text, doubtful, source });
@@ -277,6 +284,11 @@ export function docView(root, id) {
   add(root, h('h1', {}, d.title), h('p', { class: 'hint' }, 'Appuie sur une page pour l’agrandir.'), box, h('div', { class: 'row' },
     btn('Enregistrer le PDF', async () => { const b = await getFile(id); b ? download(b, `${d.title.replace(/[\\/:*?"<>|]/g, '-')}.pdf`) : toast('Le PDF n’est pas encore arrivé sur ce téléphone.'); }, 'soft'),
     !d.ready && btn('Relire le texte', () => go('relire/' + id)),
-    device.get('role') === 'parent' && btn('Supprimer ce document', async () => { if (await ask(`Supprimer « ${d.title} » et sa leçon sur les deux téléphones ? Les résultats déjà obtenus sont conservés.`, 'Supprimer')) { await remove('lecon-' + id); await remove(id); go('cours'); } }, 'soft')));
+    device.get('role') === 'parent' && btn('Supprimer ce document', async () => {
+      // Un cours « Les deux » est retiré chez chaque enfant d'un coup.
+      const who = d.for === 'both' ? CHILDREN.map(c => c.id) : [child()];
+      const msg = d.for === 'both' ? `Supprimer « ${d.title} » chez Mehdi et chez Lina ? Les résultats déjà obtenus sont conservés.` : `Supprimer « ${d.title} » et sa leçon ? Elle disparaîtra aussi du téléphone de ${childName()}. Les résultats déjà obtenus sont conservés.`;
+      if (await ask(msg, 'Supprimer')) { for (const c of who) { await removeFor(c, 'lecon-' + id); await removeFor(c, id); } go('cours'); }
+    }, 'soft')));
   pagesOf(d, box);
 }
