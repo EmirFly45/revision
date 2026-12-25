@@ -15,20 +15,25 @@ const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0
 const busy = text => h('section', { class: 'card end', 'aria-live': 'polite' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, text));
 
 export function addView(root) {
-  const meta = { mode: 'revision', subject: device.get('lastSubject') ?? 'fr', title: '', for: device.get('role') === 'parent' ? 'both' : child() }; // parent : « Les deux » par défaut
+  // Aucune matière cochée d'office : le parent (ou l'élève) choisit à quel cours vont les photos.
+  const meta = { mode: 'revision', subject: null, other: '', title: '', for: device.get('role') === 'parent' ? 'both' : child() }; // parent : « Les deux » par défaut
   const pages = [];
   let queue = [], total = 0; // captures d'écran choisies ensemble, vérifiées l'une après l'autre
   const choice = (name, options, key) => h('fieldset', {}, h('legend', {}, name), h('div', { class: 'choices' }, options.map(([v, label, sub]) =>
-    h('label', { class: 'pick' }, h('input', { type: 'radio', name: key, value: v, checked: meta[key] === v, onchange: () => { meta[key] = v; titles(); } }), h('span', {}, label, sub && h('small', {}, sub))))));
+    h('label', { class: 'pick' }, h('input', { type: 'radio', name: key, value: v, checked: meta[key] === v, onchange: () => { meta[key] = v; if (key === 'subject') { otherBox.hidden = v !== 'autre'; if (v === 'autre') other.focus(); } titles(); } }), h('span', {}, label, sub && h('small', {}, sub))))));
   const dl = h('datalist', { id: 'titres' });
   const titles = () => dl.replaceChildren(...[...new Set(list('lesson').filter(l => l.subject === meta.subject).map(l => l.title))].map(t => h('option', { value: t })));
-  const title = h('input', { type: 'text', list: 'titres', placeholder: 'Exemple : Les adjectifs', oninput: e => { meta.title = e.target.value; } });
+  // « Autre matière » : son nom s'écrit librement (exemple : Néerlandais, Éveil, Arabe).
+  const other = h('input', { type: 'text', placeholder: 'Exemple : Néerlandais', autocomplete: 'off', oninput: e => { meta.other = e.target.value; } });
+  const otherBox = h('label', { hidden: true }, 'Quelle est cette matière ?', other);
+  const title = h('input', { type: 'text', list: 'titres', placeholder: 'Facultatif. Exemple : Les adjectifs', oninput: e => { meta.title = e.target.value; } });
 
   function form() {
     titles();
-    const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', onchange: e => photo(e.target.files[0]) });
-    const gallery = h('input', { type: 'file', accept: 'image/*', class: 'sr', onchange: e => photo(e.target.files[0]) });
-    const pdf = h('input', { type: 'file', accept: 'application/pdf,.pdf', class: 'sr', onchange: e => importPdf(e.target.files[0]) });
+    const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', onclick: e => { if (!ready()) e.preventDefault(); }, onchange: e => photo(e.target.files[0]) });
+    // Plusieurs photos de la galerie d'un coup : chacune est redressée (4 coins), puis vérifiée, l'une après l'autre.
+    const gallery = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onclick: e => { if (!ready()) e.preventDefault(); }, onchange: e => photos([...e.target.files]) });
+    const pdf = h('input', { type: 'file', accept: 'application/pdf,.pdf', class: 'sr', onclick: e => { if (!ready()) e.preventDefault(); }, onchange: e => importPdf(e.target.files[0]) });
     root.replaceChildren(h('h1', {}, 'Ajouter un cours'),
       // Sur le téléphone du parent : le cours va à l'enfant choisi ici (ou aux deux). Sur celui d'un élève : à cet élève.
       device.get('role') === 'parent' ? h('fieldset', { class: 'for-whom' }, h('legend', {}, 'Pour qui est ce cours ?'), h('div', { class: 'choices' },
@@ -36,24 +41,37 @@ export function addView(root) {
           h('label', { class: 'pick' }, h('input', { type: 'radio', name: 'for', value: v, checked: meta.for === v, onchange: () => { meta.for = v; if (v !== 'both') { setChild(v); document.body.dataset.child = v; } titles(); } }), h('span', {}, label, sub && h('small', {}, sub))))))
         : h('p', { class: 'info' }, `Ce cours sera ajouté pour ${childName()}.`),
       choice('À quoi va servir ce document ?', [['revision', 'Réviser un cours déjà vu en classe'], ['preparation', '🧭 Préparer le prochain cours', 'La feuille n’a pas encore été faite en classe.']], 'mode'),
-      choice('Quelle est la matière ?', SUBJECTS.map(x => [x.id, `${x.icon} ${x.label}`]), 'subject'),
-      h('label', {}, 'Quel est le nom de la leçon ?', title), dl,
+      choice('Pour quel cours sont les photos ?', SUBJECTS.map(x => [x.id, `${x.icon} ${x.label}`]), 'subject'), otherBox,
+      h('label', {}, 'Quel est le nom de la leçon ? (facultatif)', title), dl,
       h('h2', {}, 'Choisis comment ajouter le document'),
-      h('div', { class: 'choices' }, h('label', { class: 'btn' }, '📷 Scanner une page de cours', camera), h('label', { class: 'btn soft' }, '🖼️ Choisir une photo déjà prise', gallery), capturePick('📱 Choisir des captures d’écran'), h('label', { class: 'btn soft' }, '📄 Déposer un fichier PDF', pdf)));
+      h('div', { class: 'choices' }, h('label', { class: 'btn' }, '📷 Scanner une page de cours', camera), h('label', { class: 'btn soft' }, '🖼️ Choisir des photos déjà prises', gallery), capturePick('📱 Choisir des captures d’écran'), h('label', { class: 'btn soft' }, '📄 Déposer un fichier PDF', pdf)));
   }
-  const ready = () => { if (meta.title.trim()) return true; toast('Écris d’abord le nom de la leçon.'); title.focus(); return false; };
+  // Le nom est facultatif : vide, il devient « Français, fiche du 25 décembre » (on peut le changer à la relecture).
+  const ready = () => {
+    const ask = (msg, el) => { toast(msg); el?.scrollIntoView({ block: 'center' }); el?.focus(); return false; };
+    if (!meta.subject) return ask('Choisis d’abord le cours : les photos iront dans ce cours.', root.querySelector('input[name=subject]'));
+    if (meta.subject === 'autre' && !meta.other.trim()) return ask('Écris le nom de la matière.', other);
+    if (!meta.title.trim()) { meta.title = `${meta.subject === 'autre' ? meta.other.trim() : subject(meta.subject).label}, fiche du ${new Date().toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' })}`; title.value = meta.title; } return true; };
 
   const capturePick = label => h('label', { class: 'btn soft' }, label, h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onclick: e => { if (!ready()) e.preventDefault(); }, onchange: e => captures([...e.target.files]) }));
+  let photoQueue = false; // true : la file contient des photos de pages (et non des captures d'écran)
+  function photos(files) {
+    if (!files.length) return;
+    if (files.length > MAX_SHOTS) toast(`Tu peux choisir ${MAX_SHOTS} photos à la fois. Les suivantes pourront être ajoutées après.`);
+    queue = files.slice(0, MAX_SHOTS); total = queue.length; photoQueue = true;
+    nextShot();
+  }
   function captures(files) {
     if (!files.length) return;
     if (files.length > MAX_SHOTS) toast(`Tu peux choisir ${MAX_SHOTS} images à la fois. Les suivantes pourront être ajoutées après.`);
-    queue = files.slice(0, MAX_SHOTS); total = queue.length;
+    queue = files.slice(0, MAX_SHOTS); total = queue.length; photoQueue = false;
     nextShot();
   }
   const shotAdvice = v => v.ok ? v : { ok: false, problems: ['Le texte est peut-être petit ou peu visible sur cette capture.'] };
   async function nextShot() {
     const file = queue.shift();
-    if (!file) return pages.length ? summary() : form();
+    if (!file) { photoQueue = false; return pages.length ? summary() : form(); }
+    if (photoQueue) return photo(file);
     root.replaceChildren(busy('La capture est en préparation…')); await paint();
     let src;
     try { src = await loadPhoto(file); } catch { toast('Une image n’a pas pu être lue. Elle est laissée de côté.'); return nextShot(); }
@@ -65,7 +83,7 @@ export function addView(root) {
     if (!file || !ready()) return form();
     root.replaceChildren(busy('La photo est en préparation…')); await paint();
     let src;
-    try { src = await loadPhoto(file); } catch { toast('Cette photo n’a pas pu être lue. Essaie avec une autre photo.'); return pages.length ? summary() : form(); }
+    try { src = await loadPhoto(file); } catch { toast('Cette photo n’a pas pu être lue. Essaie avec une autre photo.'); return photoQueue ? nextShot() : pages.length ? summary() : form(); }
     const small = resized(src, 320), k = src.width / small.width, det = detectCorners(pixels(small));
     corners(src, det.corners.map(p => ({ x: p.x * k, y: p.y * k })), det.found);
   }
@@ -128,7 +146,7 @@ export function addView(root) {
     const more = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', onchange: e => photo(e.target.files[0]) });
     root.replaceChildren(h('h1', {}, plural(pages.length, 'page est prête', 'pages sont prêtes')),
       h('div', { class: 'thumbs' }, pages.map((p, i) => h('figure', {}, resized(p.canvas, 300), h('figcaption', {}, `Page ${i + 1}`), i ? btn('Mettre avant', () => { pages.splice(i - 1, 0, ...pages.splice(i, 1)); summary(); }, 'soft small') : '', btn('Retirer', () => { pages.splice(i, 1); pages.length ? summary() : form(); }, 'soft small')))),
-      h('div', { class: 'choices' }, h('label', { class: 'btn soft' }, 'Ajouter une autre page', more), capturePick('Ajouter des captures d’écran'), btn('Créer le PDF et lire le texte', () => store(buildPdf(pages), pages.length))));
+      h('div', { class: 'choices' }, h('label', { class: 'btn soft' }, 'Ajouter une autre page', more), h('label', { class: 'btn soft' }, 'Ajouter des photos déjà prises', h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onchange: e => photos([...e.target.files]) })), capturePick('Ajouter des captures d’écran'), btn('Créer le PDF et lire le texte', () => store(buildPdf(pages), pages.length))));
     scrollTo(0, 0);
   }
 
@@ -146,6 +164,7 @@ export function addView(root) {
 
   async function store(blob, n) {
     const id = uid();
+    ready(); // jamais de document sans nom, quel que soit le chemin suivi
     device.set('lastSubject', meta.subject);
     await saveFile(id, blob);
     await save('document', id, { ...meta, title: meta.title.trim(), pages: n, size: blob.size, at: Date.now(), by: device.get('role'), ready: false });
@@ -193,7 +212,7 @@ function editor(root, d, lessonId, text, doubtful) {
   const sure = h('input', { type: 'checkbox' });
   const create = btn('Créer la leçon', async () => {
     if (!sure.checked) { toast('Compare d’abord le texte avec la feuille, puis coche la case.'); sure.focus(); return; }
-    const lesson = { subject: d.subject, mode: d.mode, title: d.title, text: area.value.trim(), docId: d.id, at: get(lessonId)?.at ?? Date.now() };
+    const lesson = { subject: d.subject, ...(d.other ? { other: d.other } : {}), mode: d.mode, title: d.title, text: area.value.trim(), docId: d.id, at: get(lessonId)?.at ?? Date.now() };
     await save('lesson', lessonId, lesson);
     const { text: _t, doubtful: _d, ...rest } = d;
     await save('document', d.id, { ...rest, ready: true });
