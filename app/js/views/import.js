@@ -54,38 +54,39 @@ export function addView(root) {
     if (!meta.title.trim()) { meta.title = `${meta.subject === 'autre' ? meta.other.trim() : subject(meta.subject).label}, fiche du ${new Date().toLocaleDateString('fr-BE', { day: 'numeric', month: 'long' })}`; title.value = meta.title; } return true; };
 
   const capturePick = label => h('label', { class: 'btn soft' }, label, h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onclick: e => { if (!ready()) e.preventDefault(); }, onchange: e => captures([...e.target.files]) }));
-  let photoQueue = false; // true : la file contient des photos de pages (et non des captures d'écran)
-  function photos(files) {
-    if (!files.length) return;
-    if (files.length > MAX_SHOTS) toast(`Tu peux choisir ${MAX_SHOTS} photos à la fois. Les suivantes pourront être ajoutées après.`);
-    queue = files.slice(0, MAX_SHOTS); total = queue.length; photoQueue = true;
-    nextShot();
-  }
-  function captures(files) {
-    if (!files.length) return;
-    if (files.length > MAX_SHOTS) toast(`Tu peux choisir ${MAX_SHOTS} images à la fois. Les suivantes pourront être ajoutées après.`);
-    queue = files.slice(0, MAX_SHOTS); total = queue.length; photoQueue = false;
-    nextShot();
-  }
   const shotAdvice = v => v.ok ? v : { ok: false, problems: ['Le texte est peut-être petit ou peu visible sur cette capture.'] };
-  async function nextShot() {
-    const file = queue.shift();
-    if (!file) { photoQueue = false; return pages.length ? summary() : form(); }
-    if (photoQueue) return photo(file);
-    root.replaceChildren(busy('La capture est en préparation…')); await paint();
-    let src;
-    try { src = await loadPhoto(file); } catch { toast('Une image n’a pas pu être lue. Elle est laissée de côté.'); return nextShot(); }
-    const W = src.width - 1, H = src.height - 1;
-    review(src, [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], src, shotAdvice(legibility(pixels(src))), true);
+  // Série rapide : chaque photo (ou capture) est redressée et rendue nette toute seule, sans écran de réglage.
+  // On ne règle à la main que les pages signalées ⚠️, depuis la liste des pages.
+  let editing = null; // index de la page en cours de réglage manuel
+  function photos(files) { enqueue(files, false); }
+  function captures(files) { enqueue(files, true); }
+  function enqueue(files, shot) {
+    if (!files.length || !ready()) return;
+    if (files.length > MAX_SHOTS) toast(`Tu peux choisir ${MAX_SHOTS} images à la fois. Les suivantes pourront être ajoutées après.`);
+    queue = files.slice(0, MAX_SHOTS).map(file => ({ file, shot })); total = queue.length;
+    nextShot();
   }
-
-  async function photo(file) {
-    if (!file || !ready()) return form();
-    root.replaceChildren(busy('La photo est en préparation…')); await paint();
-    let src;
-    try { src = await loadPhoto(file); } catch { toast('Cette photo n’a pas pu être lue. Essaie avec une autre photo.'); return photoQueue ? nextShot() : pages.length ? summary() : form(); }
-    const small = resized(src, 320), k = src.width / small.width, det = detectCorners(pixels(small));
-    corners(src, det.corners.map(p => ({ x: p.x * k, y: p.y * k })), det.found);
+  async function nextShot() {
+    const item = queue.shift();
+    if (!item) return pages.length ? summary() : form();
+    root.replaceChildren(busy(total > 1 ? `Page ${total - queue.length} sur ${total} en préparation…` : 'La page est en préparation…')); await paint();
+    try { pages.push(await auto(item.file, item.shot)); } catch (e) { console.warn(e); toast('Une image n’a pas pu être lue. Elle est laissée de côté.'); }
+    nextShot();
+  }
+  async function auto(file, shot) {
+    const src = await loadPhoto(file);
+    let q, found = true;
+    if (shot) { const W = src.width - 1, H = src.height - 1; q = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; }
+    else { const small = resized(src, 320), k = src.width / small.width, det = detectCorners(pixels(small)); found = det.found; q = det.corners.map(p => ({ x: p.x * k, y: p.y * k })); }
+    const flat = rectify(pixels(src), q), verdict = legibility(flat), page = toCanvas(shot ? flat : enhance(flat));
+    return { canvas: resized(page, 600), jpeg: await toJpeg(page), width: page.width, height: page.height, file, shot, q, warn: !found || !verdict.ok };
+  }
+  async function photo(file) { if (file && ready()) { queue = [{ file, shot: false }]; total = 1; nextShot(); } else form(); }
+  // Réglage manuel d'une page déjà dans la liste.
+  async function fix(i) {
+    editing = i; const p = pages[i];
+    root.replaceChildren(busy('La page s’ouvre…')); await paint();
+    corners(await loadPhoto(p.file), p.q.map(c => ({ ...c })), true, p.shot);
   }
 
   // shot : capture d'écran déjà droite, sans ombre ; on peut seulement la recadrer.
@@ -125,28 +126,31 @@ export function addView(root) {
     draw();
     root.replaceChildren(h('h1', {}, shot ? 'Garde seulement le cours' : 'Place les 4 coins'),
       h('p', { class: 'lead' }, shot ? 'Déplace les 4 coins autour du texte du cours. Le reste de l’écran sera enlevé.' : found ? 'Les bords de la feuille sont repérés. Déplace un coin avec le doigt si besoin.' : 'Les bords ne sont pas repérés. Place toi-même les 4 coins sur les coins de la feuille.'),
-      h('div', { class: 'photo' }, view, svg, loupe), h('div', { class: 'row' }, shot ? drop() : retake('Reprendre la photo'), keep));
+      h('div', { class: 'photo' }, view, svg, loupe), h('div', { class: 'row' }, retake(), keep));
   }
-  const retake = label => h('label', { class: 'btn soft' }, label, h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', onchange: e => e.target.files[0] && photo(e.target.files[0]) }));
+  const retake = () => btn('Annuler', () => { editing = null; summary(); }, 'soft');
 
-  const drop = () => btn('Retirer cette capture', nextShot, 'soft');
+  const drop = retake;
 
   function review(src, q, page, verdict, shot = false) {
     page.classList.add('page');
     const box = h('div', { class: 'pagebox' }, page);
-    root.replaceChildren(shot ? h('p', { class: 'crumb' }, `Capture ${total - queue.length} sur ${total}`) : '', h('h1', {}, 'Peux-tu lire tous les mots ?'),
+    root.replaceChildren(h('h1', {}, 'Peux-tu lire tous les mots ?'),
       h('div', { class: `feedback ${verdict.ok ? 'yes' : 'learn'}` }, h('strong', {}, verdict.ok ? 'La page semble nette.' : 'La page risque d’être difficile à lire.'), verdict.problems.map(p => h('p', {}, p)), h('p', {}, 'Agrandis l’image et vérifie les petits mots avant de continuer.')),
       btn('Agrandir ou réduire l’image', () => box.classList.toggle('zoom'), 'soft'), box,
-      h('div', { class: 'row' }, shot ? drop() : retake('Reprendre la photo'), btn(shot ? 'Recadrer la capture' : 'Replacer les coins', () => corners(src, q, true, shot), 'soft'),
-        btn('Oui, tout est lisible', async () => { pages.push({ canvas: resized(page, 600), jpeg: await toJpeg(page), width: page.width, height: page.height }); queue.length ? nextShot() : summary(); })));
+      h('div', { class: 'row' }, retake(), btn(shot ? 'Recadrer la capture' : 'Replacer les coins', () => corners(src, q, true, shot), 'soft'),
+        btn('Oui, tout est lisible', async () => { pages[editing] = { ...pages[editing], canvas: resized(page, 600), jpeg: await toJpeg(page), width: page.width, height: page.height, q, warn: false }; editing = null; summary(); })));
     scrollTo(0, 0);
   }
 
   function summary() {
     const more = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', onchange: e => photo(e.target.files[0]) });
+    const warn = pages.filter(p => p.warn).length;
     root.replaceChildren(h('h1', {}, plural(pages.length, 'page est prête', 'pages sont prêtes')),
-      h('div', { class: 'thumbs' }, pages.map((p, i) => h('figure', {}, resized(p.canvas, 300), h('figcaption', {}, `Page ${i + 1}`), i ? btn('Mettre avant', () => { pages.splice(i - 1, 0, ...pages.splice(i, 1)); summary(); }, 'soft small') : '', btn('Retirer', () => { pages.splice(i, 1); pages.length ? summary() : form(); }, 'soft small')))),
-      h('div', { class: 'choices' }, h('label', { class: 'btn soft' }, 'Ajouter une autre page', more), h('label', { class: 'btn soft' }, 'Ajouter des photos déjà prises', h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onchange: e => photos([...e.target.files]) })), capturePick('Ajouter des captures d’écran'), btn('Créer le PDF et lire le texte', () => store(buildPdf(pages), pages.length))));
+      h('div', { class: 'choices' }, h('label', { class: 'btn' }, '📷 Photo de la page suivante', more), btn('✅ J’ai fini : créer le cours', () => store(buildPdf(pages), pages.length), 'soft')),
+      warn ? h('p', { class: 'info' }, `⚠️ ${plural(warn, 'page est peut-être mal cadrée ou floue', 'pages sont peut-être mal cadrées ou floues')}. Appuie sur « Régler » si besoin, ou continue.`) : '',
+      h('div', { class: 'thumbs' }, pages.map((p, i) => h('figure', {}, resized(p.canvas, 300), h('figcaption', {}, `${p.warn ? '⚠️ ' : ''}Page ${i + 1}`), btn('Régler', () => fix(i), 'soft small'), i ? btn('Mettre avant', () => { pages.splice(i - 1, 0, ...pages.splice(i, 1)); summary(); }, 'soft small') : '', btn('Retirer', () => { pages.splice(i, 1); pages.length ? summary() : form(); }, 'soft small')))),
+      h('div', { class: 'choices' }, h('label', { class: 'btn soft' }, 'Ajouter des photos déjà prises', h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'sr', onchange: e => photos([...e.target.files]) })), capturePick('Ajouter des captures d’écran'), btn('✅ J’ai fini : créer le cours', () => store(buildPdf(pages), pages.length))));
     scrollTo(0, 0);
   }
 
