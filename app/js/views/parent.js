@@ -1,5 +1,5 @@
 import { h, add, s, accordion, btn, plural, fmtDate } from '../core/ui.js';
-import { list, get, remove } from '../core/store.js';
+import { list, get, remove, childName } from '../core/store.js';
 import { SUBJECTS } from '../content/subjects.js';
 import { totals, counted, evolution, weekly, byLesson, toReview, DAY } from '../core/score.js';
 import { badge, stat } from './student.js';
@@ -17,7 +17,7 @@ const trend = e => h('span', { class: `trend ${e.status}` }, e.status === 'none'
 
 let period = 30;
 export function dashboard(root) {
-  const attempts = list('attempt'), name = get('reglages')?.name || 'votre enfant', e = evolution(attempts);
+  const attempts = list('attempt'), name = get('reglages')?.name || childName(), e = evolution(attempts);
   add(root, h('h1', {}, `Suivi de ${name}`));
   if (!attempts.length) { add(root, h('section', { class: 'card' }, h('h2', {}, 'Aucune réponse pour le moment'), h('p', {}, 'Les résultats apparaîtront ici dès les premiers exercices faits sur l’un des deux téléphones.'))); return; }
 

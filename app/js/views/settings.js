@@ -1,5 +1,5 @@
 import { h, add, btn, accordion, toast, ask, download } from '../core/ui.js';
-import { get, save, device, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
+import { get, save, device, child, setChild, childName, CHILDREN, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
 import { NUMBER, onlineNumber, updateNow } from '../core/update.js';
 import { voicesFor, chosenVoice, chooseVoice, onVoices, speakPhone } from '../learn/voice.js';
 import { dayKey } from '../learn/plan.js';
@@ -35,12 +35,14 @@ export async function settings(root, alive) {
     const [ln, name] = field('Prénom affiché dans l’application', { type: 'text', value: prefs.name ?? '', autocomplete: 'off' });
     const ex = h('input', { type: 'checkbox', checked: prefs.examples === true });
     add(root, h('section', { class: 'card' }, h('h2', {}, 'Affichage'), ln, h('label', { class: 'pick' }, ex, h('span', {}, 'Montrer les leçons d’exemple')),
-      btn('Enregistrer', async () => { await save('reglages', 'reglages', { ...prefs, name: name.value.trim(), examples: ex.checked }); toast('Les réglages sont enregistrés.'); })));
+      btn('Enregistrer', async () => { await save('reglages', 'reglages', { ...prefs, name: name.value.trim(), examples: ex.checked }); toast('Les réglages sont enregistrés.'); })),
+      h('p', { class: 'hint' }, `Ces réglages sont ceux de ${childName()}. Changez d’enfant en haut du Suivi.`));
     const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'sr', onchange: async e => { try { const n = await importBackup(e.target.files[0]); toast(`Sauvegarde relue. Éléments ajoutés ou mis à jour : ${n}.`); } catch { toast('Ce fichier n’est pas une sauvegarde de l’application.'); } } });
     add(root, accordion('Sauvegarde', [h('p', {}, 'Le fichier contient les leçons et les résultats. Les PDF sont conservés dans l’espace en ligne.'),
       h('div', { class: 'row' }, btn('Télécharger une sauvegarde', async () => download(await exportBackup(), `revision-${dayKey()}.json`), 'soft'), h('label', { class: 'btn soft' }, 'Relire une sauvegarde', file))], { emoji: '💾' }));
   }
-  add(root, accordion('Changer l’utilisateur de ce téléphone', [h('p', {}, parent ? 'Ce téléphone affiche la vue Parent.' : 'Ce téléphone affiche la vue Élève.'),
+  add(root, accordion('Changer l’utilisateur de ce téléphone', [h('p', {}, parent ? 'Ce téléphone affiche la vue Parent.' : `Ce téléphone est celui de ${childName()}.`),
+    !parent && h('div', { class: 'filter', role: 'group', 'aria-label': 'Enfant de ce téléphone' }, childChips(() => { location.hash = '#/'; again(); })),
     btn(parent ? 'Passer à la vue Élève' : 'Passer à la vue Parent', () => { device.set('role', parent ? 'eleve' : 'parent'); location.hash = '#/'; again(); }, 'soft')], { emoji: '📱' }));
 }
 
@@ -82,7 +84,11 @@ function loginCard() {
   } }, h('h2', {}, 'Relier ce téléphone'), h('p', {}, 'Utilisez le même compte sur les deux téléphones.'), l1, l2, go, msg);
 }
 
+/** Boutons Mehdi / Lina : l'enfant affiché sur ce téléphone. */
+export const childChips = after => CHILDREN.map(c => h('button', { type: 'button', class: `chip ${child() === c.id ? 'sel' : ''}`, 'aria-pressed': String(child() === c.id), onclick: () => { setChild(c.id); after?.(); } }, c.name));
+
 export function welcome(root, done) {
-  const pick = role => btn([h('strong', {}, role === 'parent' ? 'Le téléphone du parent' : 'Le téléphone de l’élève'), h('small', {}, role === 'parent' ? 'Suivre les progrès et ajouter des cours' : 'Réviser, s’entraîner et scanner ses cours')], () => { device.set('role', role); done(); }, 'choice');
+  const pick = role => btn([h('strong', {}, role === 'parent' ? 'Le téléphone du parent' : 'Le téléphone d’un élève'), h('small', {}, role === 'parent' ? 'Suivre les progrès et ajouter des cours' : 'Réviser, s’entraîner et scanner ses cours')], () => role === 'parent' ? (device.set('role', role), done()) : whose(), 'choice');
+  const whose = () => root.replaceChildren(h('h1', {}, 'C’est le téléphone de qui ?'), h('div', { class: 'choices' }, CHILDREN.map(c => btn([h('strong', {}, c.name)], () => { setChild(c.id); device.set('role', 'eleve'); done(); }, 'choice'))));
   add(root, h('h1', {}, 'À qui est ce téléphone ?'), h('p', { class: 'lead' }, 'Ce choix peut être changé plus tard dans les réglages.'), h('div', { class: 'choices' }, pick('eleve'), pick('parent')));
 }

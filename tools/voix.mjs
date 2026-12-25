@@ -11,6 +11,7 @@ import { inEnglish, frenchHelp } from '../app/js/learn/english.js';
 import { wordsOf, question } from '../app/js/learn/words.js';
 import { voiceKey, spokenText } from '../app/js/learn/recorded.js';
 import { foxLines } from '../app/js/content/fox-lines.js';
+import { catLines } from '../app/js/content/cat-lines.js';
 import { COURS } from '../app/js/content/vocab-cours.js';
 
 const EN = 'en-GB', FR = 'fr-FR';
@@ -32,6 +33,7 @@ export function allTexts() {
   };
   for (const [lang, t] of Object.entries(SAMPLES)) put('commun', t, lang);
   for (const t of foxLines()) put('renard', t, EN); // tout ce que dit le renard, avec la voix naturelle
+  for (const t of catLines()) put('chat', t, FR); // tout ce que dit Calinette, en français
   for (const l of COURS) for (const v of l.vocab) put('cours-mots', v.word, EN); // les mots des fiches du cours
   for (const l of [...ENGLISH1, ...EXAMPLES].map(fullLesson)) {
     const p = l.id, lang = subject(l.subject).voice, en = l.subject === 'en', f = sigleFilter();

@@ -1,6 +1,9 @@
 // Écrans de l'univers des renards : la tanière de l'élève, le petit rappel de l'accueil et le suivi du parent.
 import { h, s, add, btn, plural, toast } from '../core/ui.js';
-import { list, get, save, device } from '../core/store.js';
+import { list, get, save, device, child } from '../core/store.js';
+import { linaGain, linaHarvest, linaCard, linaCompanion, linaView, linaParent } from './cats.js';
+// Sur le profil de Lina, Calinette et sa collection remplacent les renards (même place, mêmes appels).
+const lina = () => child() === 'lina';
 import { speak, isMuted, hasVoice } from '../learn/voice.js';
 import { recording } from '../learn/recorded.js';
 import { STAGE_EN, SICK_EN, YUM, SOFT, GO, AR_WORDS, L, GUIDE_EN, spoken, rowLine, curedLine } from '../content/fox-lines.js';
@@ -84,7 +87,7 @@ export function journey(fox) {
 }
 
 /** Petite phrase après une bonne réponse. */
-export const gainLine = food => h('p', { class: 'gain' }, `+1 ${food.emoji} ${food.one} pour tes renards`);
+export const gainLine = food => lina() ? linaGain() : h('p', { class: 'gain' }, `+1 ${food.emoji} ${food.one} pour tes renards`);
 
 /** Ce qui est encore à soigner, d'après les réponses enregistrées. */
 export const health = () => { const n = healable().length; return { n, level: sickLevel(n) }; };
@@ -103,6 +106,7 @@ const newsLine = n => n.kind === 'grow' ? `🎉 ${n.fox.name} a grandi : c’est
  * Quand il grandit, l'ancien et le nouveau dessin s'affichent l'un après l'autre.
  */
 export function harvestNote(gained, cured = 0) {
+  if (lina()) return linaHarvest(gained);
   if (!gained?.length && !cured) return null;
   const by = {}; for (const f of gained ?? []) by[f.skill] = (by[f.skill] ?? 0) + 1;
   const fox = current(), hl = health(), pic = h('div', { class: 'fox-stage small' }, foxSvg(fox, { sick: hl.level, awake: true }));
@@ -125,6 +129,7 @@ export function harvestNote(gained, cured = 0) {
 
 /** Carte de l'accueil. */
 export function foxCard() {
+  if (lina()) return linaCard();
   const h0 = harvest(list('attempt')), fed = fedOf(), b = basket(h0, fed), fox = village(fedTotal(fed)).at(-1), hl = health();
   return h('a', { class: 'card foxcard', href: '#/renards' }, foxSvg(fox, { sick: hl.level }),
     h('span', {}, h('strong', {}, '🦊 Mes renards'),
@@ -216,6 +221,7 @@ function englishBubble(pic = null) {
  * active = false sur le téléphone du parent : le renard réagit, mais rien n'est compté.
  */
 export function companion(active = true) {
+  if (lina()) return linaCompanion(active);
   const sick = new Set(active ? healable().map(a => a.itemId) : []);
   const fox = current(), pic = h('div', { class: 'buddy-fox' }), bubble = englishBubble(pic);
   const node = h('div', { class: 'buddy' }, pic, bubble.node);
@@ -389,6 +395,7 @@ function coach(cur, b, hl, pic, onFeed) {
 
 /** La tanière : nourrir, voir grandir, découvrir les renards suivants. */
 export function foxesView(root) {
+  if (lina()) return linaView(root);
   let showGuide = !isParent() && !guideSeen();
   const draw = (news = []) => {
     const h0 = harvest(list('attempt')), fed = fedOf(), b = basket(h0, fed), foxes = village(fedTotal(fed)), cur = foxes.at(-1);
@@ -429,6 +436,7 @@ export function foxesView(root) {
 
 /** Suivi du parent : détail de la récolte, sans jugement. */
 export function parentFoxes() {
+  if (lina()) return linaParent();
   const h0 = harvest(list('attempt')), fed = fedOf(), b = basket(h0, fed), foxes = village(fedTotal(fed));
   return h('section', { class: 'card' }, h('h2', {}, '🦊 Univers des renards (motivation)'),
     h('p', { class: 'hint' }, 'Chaque bonne réponse rapporte un aliment, même au deuxième essai. Les renards grandissent quand l’élève leur donne le panier. Il n’y a ni minuteur ni punition.'),

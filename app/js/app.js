@@ -1,5 +1,5 @@
 import { h, add, icon, btn, toast, clearOldToast } from './core/ui.js';
-import { init, onChange, status, device } from './core/store.js';
+import { init, onChange, status, device, child } from './core/store.js';
 import { isMuted, setMuted, stop } from './learn/voice.js';
 import { home, lessonView, stepView, courses, progress } from './views/student.js';
 import { wordsView, spellingView } from './views/words.js';
@@ -10,7 +10,7 @@ import { seriesView } from './views/days.js';
 import { healView } from './views/soins.js';
 import { preload } from './learn/recorded.js';
 import { startUpdates, applyUpdate } from './core/update.js';
-import { settings, welcome } from './views/settings.js';
+import { settings, welcome, childChips } from './views/settings.js';
 
 const NAV = {
   eleve: [['', 'home', 'Aujourd’hui'], ['cours', 'book', 'Cours'], ['ajouter', 'scan', 'Scanner'], ['progres', 'chart', 'Progrès']],
@@ -41,10 +41,15 @@ function render(keepScroll) {
   // Une vue remplacée garde son propre conteneur : une lecture longue ne peut pas écraser l'écran suivant.
   const root = h('div', { class: 'view' }); main.replaceChildren(root);
   document.body.dataset.role = role ?? '';
+  // Le design de l'enfant : celui du téléphone de l'élève, ou celui de l'enfant suivi sur le téléphone du parent.
+  document.body.dataset.child = role ? child() : '';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', role && child() === 'lina' ? '#9ad6f7' : '#12507b');
   nav.hidden = !role;
   if (!role) { top.replaceChildren(h('span', { class: 'brand' }, 'Révision')); return welcome(root, () => render()); }
   header();
   nav.replaceChildren(...NAV[role].map(([p, i, l]) => h('a', { href: '#/' + p, 'aria-current': a === p ? 'page' : null }, icon(i), h('span', {}, l))));
+  // Le parent choisit l'enfant suivi : le suivi, les cours et l'ajout de cours sont ceux de cet enfant.
+  if (role === 'parent' && ['', 'cours', 'ajouter'].includes(a)) add(root, h('div', { class: 'filter kids', role: 'group', 'aria-label': 'Enfant suivi' }, childChips(() => render())));
   const views = { '': () => role === 'parent' ? dashboard(root) : home(root), cours: () => courses(root), mots: () => wordsView(root), orthographe: () => spellingView(root), ajouter: () => addView(root), relire: () => checkView(root, b, alive), document: () => docView(root, b), progres: () => progress(root), renards: () => foxesView(root), series: () => seriesView(root), soigner: () => healView(root), reglages: () => settings(root, alive), lecon: () => c ? stepView(root, b, c) : lessonView(root, b) };
   const oops = e => { console.error(e); if (alive()) root.replaceChildren(h('h1', {}, 'Cet écran n’a pas pu s’afficher.'), h('p', {}, 'Les données sont conservées. Revenez à l’accueil et réessayez.'), btn('Retour à l’accueil', () => { location.hash = '#/'; render(); })); };
   try { Promise.resolve((views[a] ?? views[''])()).catch(oops); } catch (e) { oops(e); }

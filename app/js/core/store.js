@@ -18,12 +18,24 @@ async function reload() {
   for (const r of await db.all('records')) if (!(cache.get(r.id)?.updated_at > r.updated_at)) cache.set(r.id, r);
 }
 
-const view = r => ({ ...r.data, id: r.id, updatedAt: r.updated_at });
-export const list = kind => [...cache.values()].filter(r => r.kind === kind && !r.deleted).map(view);
-export const get = id => { const r = cache.get(id); return r && !r.deleted ? view(r) : null; };
+// ---- Un profil par enfant ----
+// Mehdi garde ses identifiants d'origine ; les autres enfants ont un préfixe (« lina:… »).
+// Les écrans ne voient que l'enfant actif, avec des identifiants sans préfixe : rien d'autre ne change.
+export const CHILDREN = [{ id: 'mehdi', name: 'Mehdi' }, { id: 'lina', name: 'Lina' }];
+const PREFIXES = CHILDREN.filter(c => c.id !== 'mehdi').map(c => c.id + ':');
+const prefix = c => c === 'mehdi' ? '' : c + ':';
+export const childOf = id => PREFIXES.find(p => id.startsWith(p))?.slice(0, -1) ?? 'mehdi';
+export const child = () => { const c = JSON.parse(localStorage.getItem('dev:child') ?? 'null'); return CHILDREN.some(k => k.id === c) ? c : 'mehdi'; };
+export const childName = () => CHILDREN.find(c => c.id === child()).name;
+export function setChild(c) { localStorage.setItem('dev:child', JSON.stringify(c)); emit('data'); }
+const full = id => prefix(child()) + id;
 
-export async function save(kind, id, data) {
-  const { id: _i, updatedAt: _u, ...clean } = data;
+const view = r => ({ ...r.data, id: r.id.slice(prefix(childOf(r.id)).length), updatedAt: r.updated_at });
+export const list = kind => { const c = child(); return [...cache.values()].filter(r => r.kind === kind && !r.deleted && childOf(r.id) === c).map(view); };
+export const get = id => { const r = cache.get(full(id)); return r && !r.deleted ? view(r) : null; };
+
+export async function save(kind, short, data) {
+  const { id: _i, updatedAt: _u, ...clean } = data, id = full(short);
   const prev = cache.get(id);
   // Toujours strictement plus récent que la version connue, même si l'horloge du téléphone retarde.
   const r = { id, kind, data: clean, updated_at: Math.max(Date.now(), (prev?.updated_at ?? 0) + 1), deleted: false, dirty: true };
@@ -32,8 +44,8 @@ export async function save(kind, id, data) {
   schedule(1500);
   return view(r);
 }
-export async function remove(id) {
-  const prev = cache.get(id);
+export async function remove(short) {
+  const id = full(short), prev = cache.get(id);
   if (!prev) return;
   const r = { ...prev, deleted: true, dirty: true, updated_at: Math.max(Date.now(), prev.updated_at + 1) };
   cache.set(id, r);

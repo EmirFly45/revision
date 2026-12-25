@@ -1,0 +1,24 @@
+/* Le design de Lina : bleu ciel, coins plus ronds, petites pattes de chat.
+   Les couleurs remplacent celles de app.css seulement quand le téléphone est celui de Lina.
+   Couples vérifiés (contraste d'au moins 4,5) dans tests/unit.test.mjs, comme ceux de app.css.
+   couple: encre sur ciel */
+body[data-child="lina"] {
+  --encre: #12304a; --gris: #3d5d75; --fond: #eef8ff; --carte: #ffffff; --trait: #b8def5;
+  --primaire: #1a6ea6; --doux: #dcf0fd; --autre: #4d5fb0; --ciel: #9ad6f7;
+  --serie1: #e2f4ff; --serie2: #9ad6f7; --serie3: #1a6ea6;
+}
+body[data-child="lina"] .card { border-radius: 24px; }
+body[data-child="lina"] .btn { border-radius: 18px; }
+body[data-child="lina"] #top { background: var(--ciel); }
+body[data-child="lina"] #top, body[data-child="lina"] #top a, body[data-child="lina"] #top button { color: var(--encre); }
+body[data-child="lina"] #top :focus-visible { outline-color: var(--encre); }
+body[data-child="lina"] #top .brand::before { content: '🐾 '; }
+body[data-child="lina"] main { background-image: radial-gradient(circle at 12px 12px, #cfeafb 2.5px, transparent 3px); background-size: 46px 46px; }
+body[data-child="lina"] h1 { color: var(--primaire); }
+.zoo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.zoo li { display: grid; justify-items: center; gap: .1rem; padding: .5rem .3rem; border-radius: 18px; background: var(--doux); text-align: center; }
+.zoo li.later { background: var(--fond); color: var(--gris); }
+.zoo svg { width: 100%; max-width: 92px; }
+.zoo small { font-size: .9rem; color: var(--gris); }
+.lina-home { justify-items: center; text-align: center; }
+.lina-home .bubble::before { display: none; }

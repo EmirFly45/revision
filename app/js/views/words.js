@@ -1,6 +1,6 @@
 // Écrans du vocabulaire : « Mes mots du jour », l'entraînement dans une leçon et le résumé pour le parent.
 import { h, add, btn, accordion, plural } from '../core/ui.js';
-import { list, save, uid, device, get } from '../core/store.js';
+import { list, save, uid, device, get, child } from '../core/store.js';
 import { runSeries } from '../learn/exercises.js';
 import { endNote } from './notes.js';
 import { harvestNote } from './foxes.js';
@@ -85,7 +85,7 @@ export function spellingCard() {
   const done = spelledToday(attempts), rare = attempts.filter(a => a.rare).length;
   return h('article', { class: 'card lesson' }, h('h2', {}, '✍️ Spell it! J’écris mes mots'),
     h('p', {}, done >= 5 ? 'Tes 5 mots du jour sont écrits. Bravo !' : `Aujourd’hui : ${5 - done} mot${5 - done > 1 ? 's' : ''} à écrire, sans chrono.`),
-    h('p', { class: 'hint' }, '🍯 Un mot écrit du premier coup, sans aide, donne un pot de miel : il compte double pour ton renard.' + (rare ? ` Tu en as déjà gagné ${rare}.` : '')),
+    child() !== 'lina' && h('p', { class: 'hint' }, '🍯 Un mot écrit du premier coup, sans aide, donne un pot de miel : il compte double pour ton renard.' + (rare ? ` Tu en as déjà gagné ${rare}.` : '')),
     btn(done >= 5 ? 'Encore quelques mots' : 'Écrire mes mots', () => { location.hash = '#/orthographe'; }, done >= 5 ? 'soft' : ''));
 }
 

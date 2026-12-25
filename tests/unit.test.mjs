@@ -316,6 +316,10 @@ test('contraste de chaque couple texte/fond supérieur ou égal à 4,5', () => {
   const couples = [...css.matchAll(/couple: ([\w-]+) sur ([\w-]+)/g)];
   assert.ok(couples.length >= 8);
   for (const [, t, f] of couples) { const c = contrast(v[t], v[f]); assert.ok(c >= 4.5, `${t} sur ${f}: ${c.toFixed(2)}`); }
+  // Le design de Lina remplace certaines couleurs : les mêmes couples doivent rester lisibles.
+  const lina = readFileSync(new URL('../app/css/lina.css', import.meta.url), 'utf8');
+  const w = { ...v, ...Object.fromEntries([...lina.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]])) };
+  for (const [, t, f] of [...couples, ...lina.matchAll(/couple: ([\w-]+) sur ([\w-]+)/g)]) { const c = contrast(w[t], w[f]); assert.ok(c >= 4.5, `Lina : ${t} sur ${f}: ${c.toFixed(2)}`); }
 });
 test('le cache hors ligne liste tous les fichiers de l’application', () => {
   const root = new URL('../app/', import.meta.url), sw = readFileSync(new URL('sw.js', root), 'utf8');

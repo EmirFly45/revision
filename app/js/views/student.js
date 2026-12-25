@@ -1,5 +1,5 @@
 import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate } from '../core/ui.js';
-import { list, get, save, remove, uid, device } from '../core/store.js';
+import { list, get, save, remove, uid, device, child } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
 import { ENGLISH1 } from '../content/english1.js';
 import { COURS } from '../content/vocab-cours.js';
@@ -23,7 +23,9 @@ import { shrinkPhoto } from '../import/photo.js';
 
 // Les leçons d'exemple servent seulement à essayer l'application : cachées tant que le parent ne les montre pas.
 export const showExamples = () => get('reglages')?.examples === true;
-export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...ENGLISH1, ...COURS, ...(showExamples() ? EXAMPLES : [])];
+// Les leçons intégrées (livre d'anglais de 1re secondaire, vocabulaire du cours) sont celles de Mehdi.
+const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS] : [];
+export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...builtIn(), ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
 /** Sur le téléphone du parent, on essaie les exercices : rien n'entre dans les résultats de l'élève. */

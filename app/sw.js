@@ -1,14 +1,14 @@
 // Mode hors ligne. VERSION est calculée par « node tools/version.mjs » : ne pas la modifier à la main.
-const VERSION = '5e3021ace8';
-const NUMBER = 46; // numéro lisible, affiché dans les réglages
+const VERSION = '0726b9d384';
+const NUMBER = 47; // numéro lisible, affiché dans les réglages
 const SHELL = 'revision-' + VERSION, LIBS = 'revision-bibliotheques-1', VOICES = 'revision-voix';
 const FILES = [
-  './', 'config.js', 'manifest.webmanifest', 'css/app.css', 'js/app.js',
-  'js/core/db.js', 'js/core/quality.js', 'js/core/foxes.js', 'js/core/score.js', 'js/core/store.js', 'js/core/supabase.js', 'js/core/sync.js', 'js/core/ui.js', 'js/core/update.js', 'js/core/version.js',
-  'js/content/english1.js', 'js/content/vocab-cours.js', 'js/content/fox-lines.js', 'js/content/lessons.js', 'js/content/subjects.js',
+  './', 'config.js', 'manifest.webmanifest', 'css/app.css', 'css/lina.css', 'js/app.js',
+  'js/core/db.js', 'js/core/quality.js', 'js/core/foxes.js', 'js/core/cats.js', 'js/core/score.js', 'js/core/store.js', 'js/core/supabase.js', 'js/core/sync.js', 'js/core/ui.js', 'js/core/update.js', 'js/core/version.js',
+  'js/content/english1.js', 'js/content/vocab-cours.js', 'js/content/fox-lines.js', 'js/content/cat-lines.js', 'js/content/lessons.js', 'js/content/subjects.js',
   'js/import/ocr.js', 'js/import/pdf.js', 'js/import/photo.js', 'js/import/scanner.js',
   'js/learn/animations.js', 'js/learn/exercises.js', 'js/learn/generator.js', 'js/learn/guide.js', 'js/learn/plan.js', 'js/learn/reader.js', 'js/learn/oral.js', 'js/learn/recorded.js', 'js/learn/syllables.js', 'js/learn/spelling.js', 'js/learn/voice.js', 'js/learn/whisper.js', 'js/learn/whisper-worker.js', 'js/learn/english.js', 'js/learn/words.js',
-  'js/views/days.js', 'js/views/foxes.js', 'js/views/import.js', 'js/views/notes.js', 'js/views/parent.js', 'js/views/settings.js', 'js/views/soins.js', 'js/views/student.js', 'js/views/words.js',
+  'js/views/days.js', 'js/views/foxes.js', 'js/views/cats.js', 'js/views/import.js', 'js/views/notes.js', 'js/views/parent.js', 'js/views/settings.js', 'js/views/soins.js', 'js/views/student.js', 'js/views/words.js',
   'vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2',
   'voix/index.json',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
