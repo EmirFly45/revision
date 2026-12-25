@@ -15,7 +15,7 @@ const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0
 const busy = text => h('section', { class: 'card end', 'aria-live': 'polite' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, text));
 
 export function addView(root) {
-  const meta = { mode: 'revision', subject: device.get('lastSubject') ?? 'fr', title: '', for: child() };
+  const meta = { mode: 'revision', subject: device.get('lastSubject') ?? 'fr', title: '', for: device.get('role') === 'parent' ? 'both' : child() }; // parent : « Les deux » par défaut
   const pages = [];
   let queue = [], total = 0; // captures d'écran choisies ensemble, vérifiées l'une après l'autre
   const choice = (name, options, key) => h('fieldset', {}, h('legend', {}, name), h('div', { class: 'choices' }, options.map(([v, label, sub]) =>
