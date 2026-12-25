@@ -1,6 +1,6 @@
 // Ajouter un cours : classer -> photographier ou choisir un PDF -> vérifier -> relire le texte -> leçon prête.
 import { h, add, s, btn, accordion, toast, ask, download, plural } from '../core/ui.js';
-import { list, get, save, remove, saveFile, getFile, syncNow, uid, device } from '../core/store.js';
+import { list, get, save, saveFor, remove, saveFile, getFile, syncNow, uid, device, child, setChild, CHILDREN, childName } from '../core/store.js';
 import { SUBJECTS, subject } from '../content/subjects.js';
 import { detectCorners, rectify, enhance, legibility, validQuad } from '../import/scanner.js';
 import { loadPhoto, pixels, toCanvas, resized, toJpeg } from '../import/photo.js';
@@ -15,7 +15,7 @@ const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0
 const busy = text => h('section', { class: 'card end', 'aria-live': 'polite' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, text));
 
 export function addView(root) {
-  const meta = { mode: 'revision', subject: device.get('lastSubject') ?? 'fr', title: '' };
+  const meta = { mode: 'revision', subject: device.get('lastSubject') ?? 'fr', title: '', for: child() };
   const pages = [];
   let queue = [], total = 0; // captures d'écran choisies ensemble, vérifiées l'une après l'autre
   const choice = (name, options, key) => h('fieldset', {}, h('legend', {}, name), h('div', { class: 'choices' }, options.map(([v, label, sub]) =>
@@ -30,6 +30,11 @@ export function addView(root) {
     const gallery = h('input', { type: 'file', accept: 'image/*', class: 'sr', onchange: e => photo(e.target.files[0]) });
     const pdf = h('input', { type: 'file', accept: 'application/pdf,.pdf', class: 'sr', onchange: e => importPdf(e.target.files[0]) });
     root.replaceChildren(h('h1', {}, 'Ajouter un cours'),
+      // Sur le téléphone du parent : le cours va à l'enfant choisi ici (ou aux deux). Sur celui d'un élève : à cet élève.
+      device.get('role') === 'parent' ? h('fieldset', { class: 'for-whom' }, h('legend', {}, 'Pour qui est ce cours ?'), h('div', { class: 'choices' },
+        [...CHILDREN.map(c => [c.id, c.name]), ['both', 'Les deux', 'La même leçon apparaît chez Mehdi et chez Lina.']].map(([v, label, sub]) =>
+          h('label', { class: 'pick' }, h('input', { type: 'radio', name: 'for', value: v, checked: meta.for === v, onchange: () => { meta.for = v; if (v !== 'both') { setChild(v); document.body.dataset.child = v; } titles(); } }), h('span', {}, label, sub && h('small', {}, sub))))))
+        : h('p', { class: 'info' }, `Ce cours sera ajouté pour ${childName()}.`),
       choice('À quoi va servir ce document ?', [['revision', 'Réviser un cours déjà vu en classe'], ['preparation', '🧭 Préparer le prochain cours', 'La feuille n’a pas encore été faite en classe.']], 'mode'),
       choice('Quelle est la matière ?', SUBJECTS.map(x => [x.id, `${x.icon} ${x.label}`]), 'subject'),
       h('label', {}, 'Quel est le nom de la leçon ?', title), dl,
@@ -188,10 +193,14 @@ function editor(root, d, lessonId, text, doubtful) {
   const sure = h('input', { type: 'checkbox' });
   const create = btn('Créer la leçon', async () => {
     if (!sure.checked) { toast('Compare d’abord le texte avec la feuille, puis coche la case.'); sure.focus(); return; }
-    await save('lesson', lessonId, { subject: d.subject, mode: d.mode, title: d.title, text: area.value.trim(), docId: d.id, at: get(lessonId)?.at ?? Date.now() });
+    const lesson = { subject: d.subject, mode: d.mode, title: d.title, text: area.value.trim(), docId: d.id, at: get(lessonId)?.at ?? Date.now() };
+    await save('lesson', lessonId, lesson);
     const { text: _t, doubtful: _d, ...rest } = d;
     await save('document', d.id, { ...rest, ready: true });
-    toast('La leçon est prête. Elle arrive aussi sur l’autre téléphone.');
+    // « Pour les deux » : la même leçon et le même document sont copiés chez l'autre enfant.
+    const others = d.for === 'both' ? CHILDREN.filter(c => c.id !== child()) : [];
+    for (const c of others) { await saveFor(c.id, 'document', d.id, { ...rest, ready: true }); await saveFor(c.id, 'lesson', lessonId, lesson); }
+    toast(others.length ? 'La leçon est prête pour Mehdi et pour Lina.' : `La leçon est prête pour ${childName()}.`);
     go('lecon/' + lessonId);
   });
   const find = w => { const i = area.value.indexOf(w); if (i < 0) return toast('Ce mot n’est plus dans le texte.'); area.focus(); area.setSelectionRange(i, i + w.length); area.scrollTop = Math.max(0, area.value.slice(0, i).split('\n').length - 4) * 28; };
@@ -208,7 +217,7 @@ function editor(root, d, lessonId, text, doubtful) {
   }, 'soft');
   if (doubtful.length) words.append(...doubtful.slice(0, 40).map(w => btn(w, () => find(w), 'tile')));
   root.replaceChildren();
-  add(root, h('h1', {}, 'Relire le texte'),
+  add(root, h('h1', {}, 'Relire le texte'), h('p', { class: 'badge plain' }, d.for === 'both' ? 'Leçon pour Mehdi et Lina' : `Leçon pour ${childName()}`),
     h('p', { class: 'lead' }, d.source === 'erreur' ? 'Le texte n’a pas pu être lu automatiquement. Tu peux le recopier ci-dessous.' : 'Compare ce texte avec la feuille. Les exercices utiliseront exactement ces mots.'),
     h('div', { class: 'row' }, btn('Voir la feuille', () => viewer(d), 'soft')),
     doubtful.length ? h('section', { class: 'card' }, h('h3', {}, 'Mots à vérifier en priorité'), h('p', {}, 'L’application n’est pas certaine d’avoir bien lu ces mots. Appuie sur un mot pour le retrouver dans le texte.'), words) : null,

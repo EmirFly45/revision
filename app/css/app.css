@@ -284,9 +284,7 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .fox .mouth-open { opacity: 0; transform-box: fill-box; transform-origin: center; }
 .talking .fox .mouth-open { animation: talk .24s ease-in-out infinite alternate; }
 .talking .fox .smile { opacity: 0; }
-.talking > .fox, .talking .j-fox .fox { animation: nod .7s ease-in-out infinite alternate; transform-origin: 50% 90%; }
 @keyframes talk { from { opacity: .2; transform: scaleY(.25); } to { opacity: 1; transform: scaleY(1); } }
-@keyframes nod { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(-2px); } }
 .bubble-tools { display: inline-flex; gap: .25rem; margin-left: .3rem; vertical-align: middle; }
 .coach { display: grid; gap: .6rem; margin: .6rem 0; text-align: left; }
 .coach .bubble::before { left: 50%; top: -9px; margin: 0 0 0 -7px; transform: rotate(135deg); }

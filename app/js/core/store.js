@@ -34,8 +34,10 @@ const view = r => ({ ...r.data, id: r.id.slice(prefix(childOf(r.id)).length), up
 export const list = kind => { const c = child(); return [...cache.values()].filter(r => r.kind === kind && !r.deleted && childOf(r.id) === c).map(view); };
 export const get = id => { const r = cache.get(full(id)); return r && !r.deleted ? view(r) : null; };
 
-export async function save(kind, short, data) {
-  const { id: _i, updatedAt: _u, ...clean } = data, id = full(short);
+export const save = (kind, short, data) => saveFor(child(), kind, short, data);
+/** Enregistre pour un enfant précis (un cours ajouté « pour les deux », par exemple). */
+export async function saveFor(c, kind, short, data) {
+  const { id: _i, updatedAt: _u, ...clean } = data, id = prefix(c) + short;
   const prev = cache.get(id);
   // Toujours strictement plus récent que la version connue, même si l'horloge du téléphone retarde.
   const r = { id, kind, data: clean, updated_at: Math.max(Date.now(), (prev?.updated_at ?? 0) + 1), deleted: false, dirty: true };
