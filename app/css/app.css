@@ -362,3 +362,11 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .tools .btn { justify-self: stretch; }
 .ar-show[lang] { text-align: center; font-size: 5rem; line-height: 1.3; margin: .2rem 0; }
+/* L'arabe sur une seule page. */
+.onepage-sec { scroll-margin-top: 4.5rem; }
+.onepage-sec > h2 { margin-top: 0; }
+.ar-strip { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; direction: rtl; margin: .2rem 0 .6rem; }
+.ar-chip { display: grid; justify-items: center; min-width: 58px; padding: .2rem .4rem; border: 3px solid var(--trait); border-radius: 14px; background: var(--carte); cursor: pointer; font: inherit; }
+.ar-chip span { font-size: 2.1rem; line-height: 1.3; }
+.ar-chip small { color: var(--encre); font-weight: 700; direction: ltr; }
+.ar-today h3 { margin: .2rem 0; }

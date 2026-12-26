@@ -1,4 +1,4 @@
-import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate } from '../core/ui.js';
+import { h, add, btn, bar, accordion, icon, toast, plural, fmtDate, toTop } from '../core/ui.js';
 import { list, get, save, remove, uid, device, child } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
 import { ENGLISH1 } from '../content/english1.js';
@@ -15,7 +15,7 @@ import { reader } from '../learn/reader.js';
 import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
 import { autoSyll } from '../learn/syllables.js';
 import { runSeries } from '../learn/exercises.js';
-import { arabicStyle } from '../learn/arabic.js';
+import { arabicStyle, arabicColor } from '../learn/arabic.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
@@ -64,7 +64,7 @@ function todayCard(plan) {
   if (spell != null) tasks.push({ icon: '✍️', title: 'Spell it! J’écris mes mots', detail: spell ? `${plural(spell, 'mot', 'mots')} à bien écrire, sans chrono` : 'C’est fait pour aujourd’hui.', done: !spell, href: 'orthographe' });
   for (const raw of plan) {
     const l = fullLesson(raw), must = stepsOf(l).filter(s => !s.optional), next = must.find(s => !isDone(l, s.id)), left = must.filter(s => !isDone(l, s.id)).length;
-    tasks.push({ icon: subject(l.subject).icon, title: `${subject(l.subject).label} : ${l.title}`, detail: next ? `Étape suivante : ${next.label.charAt(0).toLowerCase() + next.label.slice(1)} (${left} sur ${must.length} à faire)` : 'Toutes les étapes sont faites aujourd’hui.', done: !next, href: next ? `lecon/${l.id}/${next.id}` : `lecon/${l.id}` });
+    tasks.push({ icon: subject(l.subject).icon, title: `${subject(l.subject).label} : ${l.title}`, detail: next ? `Étape suivante : ${next.label.charAt(0).toLowerCase() + next.label.slice(1)} (${left} sur ${must.length} à faire)` : 'Toutes les étapes sont faites aujourd’hui.', done: !next, href: next && l.subject !== 'ar' ? `lecon/${l.id}/${next.id}` : `lecon/${l.id}` });
   }
   const first = tasks.find(t => !t.done);
   return h('section', { class: 'card today' }, h('h2', {}, '📋 Mon programme du jour'),
@@ -104,6 +104,7 @@ export function lessonView(root, id) {
   const raw = findLesson(id);
   if (!raw) return add(root, h('h1', {}, 'Cette leçon n’existe plus.'), btn('Retour à l’accueil', () => go('')));
   const l = fullLesson(raw), steps = stepsOf(l), must = steps.filter(s => !s.optional), done = must.filter(s => isDone(l, s.id)).length, next = steps.find(s => !isDone(l, s.id));
+  if (l.subject === 'ar') return arabicPage(root, l, steps);
   add(root, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l), bookTag(l), l.mode === 'preparation' && h('span', { class: 'badge prepa' }, '🧭 Préparation')),
     h('h1', {}, l.title),
     l.example && h('p', { class: 'info' }, 'Cette leçon sert à essayer l’application. Elle ne vient pas de tes cours.'),
@@ -230,8 +231,9 @@ const STEP = {
       let sessionId = uid();
       const mine = list('attempt'), pool = defi ? shuffle(builtIn().filter(x => x.subject === l.subject && x.mode !== 'preparation').flatMap(x => x.items.map(it => ({ ...it, from: { id: x.id, title: x.title } }))), sessionId) : l.items;
       const turn = it => it.choices ? { ...it, choices: shuffle(it.choices, sessionId + it.id) } : it;
-      const items = pickItems(pool, defi ? mine.filter(a => a.subject === l.subject) : mine.filter(a => a.lessonId === l.id), defi ? 15 : cat ? 12 : 6).map(it => cat ? { ...turn(it), ...(it.alt && { alt: turn(it.alt) }) } : it);
-      scrollTo(0, 0); runSeries(box, items, {
+      const items = pickItems(pool, defi ? mine.filter(a => a.subject === l.subject) : mine.filter(a => a.lessonId === l.id), defi ? 15 : cat ? 12 : 6).map(it => cat ? { ...turn(it), ...(it.alt && { alt: turn(it.alt) }) } : it)
+        .map(it => l.subject === 'ar' ? { ...it, noCold: true, ...(it.alt && { alt: { ...it.alt, noCold: true } }) } : it); // en arabe, une erreur ne touche jamais l'animal
+      toTop(box); runSeries(box, items, {
       keep: trying() ? null : l.id + (defi ? ':defi' : ''), meta: { sessionId }, onResume: m => { if (m?.sessionId) sessionId = m.sessionId; }, // sortie en cours de série : elle peut reprendre
       english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [], reward: !trying(),
       onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: item.from?.id ?? l.id, lessonTitle: item.from?.title ?? l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId, ...(item.extra && { extra: true }) }),
@@ -254,6 +256,66 @@ const STEP = {
   },
 };
 
+// ---------- L'arabe sur une seule page ----------
+// Ordre des leçons d'arabe de l'enfant (Mehdi : petits groupes de 4 lettres).
+const arabicLessons = () => builtIn().filter(l => l.subject === 'ar');
+/** Une leçon est finie quand ses étapes obligatoires ont été faites, un jour ou l'autre. */
+const everDone = (l, s) => list('step').some(x => x.lessonId === l.id && x.step === s);
+const finished = l => stepsOf(fullLesson(l)).filter(s => !s.optional).every(s => everDone(l, s.id));
+/** La leçon d'arabe du jour : celle commencée aujourd'hui, sinon la première pas encore finie, sinon la première. */
+export function arabicToday() {
+  const all = arabicLessons();
+  return all.find(l => stepsOf(fullLesson(l)).some(s => isDone(l, s.id))) ?? all.find(l => !finished(l)) ?? all[0] ?? null;
+}
+
+/** Tout sur la même page : ① écouter et dire, ② une explication si besoin, ③ s'exercer, ④ écrire, ⑤ bonus syllabes. */
+function arabicPage(root, l, steps) {
+  const must = steps.filter(s => !s.optional), num = ['①', '②', '③', '④', '⑤', '⑥'];
+  const head = h('div', {}), end = h('div', {}), all = arabicLessons(), after = all[all.findIndex(x => x.id === l.id) + 1];
+  const checks = {};
+  const paint = () => {
+    const done = must.filter(s => isDone(l, s.id)).length;
+    head.replaceChildren(bar(done, must.length, done === must.length ? 'Toute la leçon est faite aujourd’hui. Bravo !' : `${plural(done, 'partie faite', 'parties faites')} sur ${must.length}`));
+    for (const [id, el] of Object.entries(checks)) el.replaceChildren(isDone(l, id) ? ' ✅' : '');
+    end.replaceChildren(done === must.length ? h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Leçon finie ! Bravo.'),
+      after ? btn(`Leçon suivante : ${after.title}`, () => go('lecon/' + after.id)) : h('p', {}, 'Tu as fini toutes les leçons d’arabe. Tu peux revoir celle que tu veux dans « Cours ».'),
+      btn('Revenir à l’accueil', () => go(''), 'soft')) : '');
+  };
+  const mark = async id => { if (!trying()) await save('step', stepId(l.id, id), { lessonId: l.id, step: id, day: dayKey() }); paint(); };
+  const goTo = id => { const el = document.getElementById('sec-' + id) ?? end; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const nextOf = id => steps.slice(steps.findIndex(s => s.id === id) + 1).find(s => s.id !== 'fiche')?.id;
+  const doneBtn = (id, label) => btn(label, async () => { await mark(id); goTo(nextOf(id)); });
+  const section = (s, i, hint) => {
+    const body = h('div', { class: 'sec-body' });
+    checks[s.id] = h('span', {});
+    return [h('section', { class: 'card onepage-sec', id: 'sec-' + s.id, 'data-quiet': '1' }, h('h2', {}, `${num[i]} ${s.icon} ${s.label}`, checks[s.id]), hint ? h('p', { class: 'hint' }, hint) : null, body), body];
+  };
+  const say = subject(l.subject).voice;
+  const strip = l.letters?.length ? h('div', { class: 'ar-strip', role: 'group', 'aria-label': 'Les lettres du jour' }, l.letters.map(x => h('button', { type: 'button', class: 'ar-chip', style: `color:${arabicColor(x.c) ?? ''};border-color:${arabicColor(x.c) ?? ''}`, 'aria-label': `${x.c}, ${x.name}`, onclick: () => speak(x.say, say) }, h('span', { lang: 'ar' }, x.c), h('small', {}, x.name)))) : null;
+  add(root, h('div', { class: 'row tight' }, badge(l.subject), bookTag(l)), h('h1', {}, l.title), strip, head);
+  steps.forEach((s, i) => {
+    if (s.id === 'fiche') {
+      const box = h('div', {}); STEP.fiche(box, l, { nextBtn: null });
+      checks.fiche = h('span', {});
+      return add(root, h('section', { class: 'onepage-sec', id: 'sec-fiche' }, accordion(`${num[i]} ${s.label}`, [h('p', { class: 'hint' }, 'Ouvre seulement si tu en as besoin : comment lire, les points, les sons…'), box], { emoji: '💡' })));
+    }
+    if (s.id === 'atelier') {
+      const box = h('div', {}); workshop(box, l, '', { slots: child() === 'mehdi' ? 2 : 3 });
+      checks.atelier = h('span', {});
+      return add(root, h('section', { class: 'onepage-sec', id: 'sec-atelier' }, accordion(`${num[i]} ${s.label}`, [h('p', { class: 'hint' }, 'Si tu as envie : ce n’est pas obligatoire.'), box], { emoji: '🧩' })));
+    }
+    const [sec, body] = section(s, i, s.id === 'questions' && trying() ? PARENT_NOTE : null);
+    add(root, sec);
+    if (s.id === 'oral') oralSeries(body, l.speak.filter(Boolean).slice(0, l.letters?.length || (child() === 'lina' ? 12 : 4)), say, doneBtn('oral', l.letters?.length ? '✔️ J’ai écouté et dit toutes les lettres' : '✔️ J’ai fini'));
+    // Les exercices commencent quand l'enfant arrive ici : le compagnon ne parle pas pendant qu'il écoute les lettres.
+    const go3 = () => { body.replaceChildren(); delete sec.dataset.quiet; STEP.questions(body, l, { finish: async () => { await mark('questions'); goTo(nextOf('questions')); } }); };
+    if (s.id === 'questions') add(body, h('p', {}, child() === 'mehdi' ? 'Des questions courtes sur les lettres du jour.' : 'Des questions sur les lettres du jour. Tu peux écouter chaque réponse.'), btn('▶️ Commencer les exercices', go3));
+    if (s.id === 'ecrire') writeStep(body, l, doneBtn('ecrire', l.digits?.length ? '✔️ J’ai écrit tous les chiffres' : '✔️ J’ai écrit toutes les lettres'));
+  });
+  add(root, end);
+  paint();
+}
+
 // ---------- Bibliothèque ----------
 export function courses(root) {
   const docs = list('document').sort((a, b) => b.at - a.at), all = lessons(), parent = device.get('role') === 'parent';
@@ -267,7 +329,11 @@ export function courses(root) {
     const row = l => h('li', {}, h('a', { class: 'step', href: `#/lecon/${l.id}` }, h('span', {}, l.title, (l.example || l.book) && h('small', {}, l.book ?? 'Leçon d’exemple'))),
       h('div', { class: 'row tight' }, exBtn(l, 'soft small'), !l.example && l.docId && get(l.docId) && btn('Voir la feuille', () => go('document/' + l.docId), 'soft small'), parent && l.docId && btn('Corriger le texte', () => go('relire/' + l.docId), 'soft small')));
     const rev = mine.filter(l => l.mode !== 'preparation' && fromBook(l)), extra = mine.filter(l => !fromBook(l)), prep = mine.filter(l => l.mode === 'preparation');
-    add(root, accordion(`${s.label} (${plural(mine.length, 'leçon', 'leçons')})`, [
+    const today = s.id === 'ar' && !parent ? arabicToday() : null;
+    if (today) add(root, h('section', { class: 'card ar-today' }, h('h2', {}, `${s.icon} Ta leçon d’arabe du jour`), h('h3', {}, today.title),
+      h('p', { class: 'hint' }, 'Tout est sur la même page : écouter et dire, une explication si besoin, s’exercer, écrire.'),
+      btn(stepsOf(fullLesson(today)).some(x => isDone(today, x.id)) ? '▶️ Continuer' : '▶️ Commencer', () => go('lecon/' + today.id))));
+    add(root, accordion(today ? `${s.label} : revoir une autre leçon (${mine.length})` : `${s.label} (${plural(mine.length, 'leçon', 'leçons')})`, [
       rev.length ? [h('h3', {}, 'Réviser un cours déjà vu'), h('ul', { class: 'steps' }, rev.map(row))] : null,
       extra.length ? [h('h3', {}, 'Autres cours importés'), h('p', { class: 'hint' }, 'L’application ne les propose pas dans le plan du jour. Elle utilise les leçons du livre.'), h('ul', { class: 'steps' }, extra.map(row))] : null,
       prep.length ? [h('h3', {}, '🧭 Préparer le prochain cours'), h('ul', { class: 'steps' }, prep.map(row))] : null,

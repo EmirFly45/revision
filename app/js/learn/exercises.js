@@ -1,5 +1,5 @@
 // Formats d'exercices. Chaque format appelle done(correct) une seule fois ; l'explication s'affiche toujours ensuite.
-import { h, btn, bar, icon } from '../core/ui.js';
+import { h, btn, bar, icon, toTop } from '../core/ui.js';
 import { listen, speak, stop, isMuted } from './voice.js';
 import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
@@ -347,7 +347,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, engl
     if (item.intro && !queue[i].seen) {
       queue[i].seen = true;
       root.replaceChildren(bar(i, queue.length, english ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), introCard(item.intro, show, english));
-      return scrollTo(0, 0);
+      return toTop(root);
     }
     const en = (typeof english === 'function' ? english(item) : english) ? inEnglish(item) : null;
     const feedback = h('div', { 'aria-live': 'polite' });
@@ -386,7 +386,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, engl
         en ? englishHead(item, en, retry) : item.audio ? [h('h2', {}, item.q), wordToHear(item.audio)] : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
           item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null), item.show ? h('p', { class: 'ar-show', lang: 'ar', style: arabicStyle(item.show) }, item.show) : null],
         body, feedback));
-    scrollTo(0, 0);
+    toTop(root);
     if (item.audio) speak(item.audio, 'en-GB');
   }
   // Une série laissée en route : l'enfant choisit de la continuer ou d'en commencer une nouvelle.
@@ -402,5 +402,5 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, engl
         onResume?.(back.meta); show();
       }),
     btn('Commencer une nouvelle série', () => { device.set(keptKey(keep), null); show(); }, 'soft')));
-  scrollTo(0, 0);
+  toTop(root);
 }

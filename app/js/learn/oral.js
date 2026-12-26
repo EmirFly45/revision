@@ -1,6 +1,6 @@
 // Entraînement oral, une phrase à la fois : écouter, parler, voir la correction, continuer.
 // Rien de ce qui est dit n'est noté ni enregistré dans le suivi.
-import { h, btn, bar, icon } from '../core/ui.js';
+import { h, btn, bar, icon, toTop } from '../core/ui.js';
 import { listen, speak, stop } from './voice.js';
 import { TIPS, frenchToggle } from './exercises.js';
 import { available, installed, install, prepare, understand, isReady, SIZE } from './whisper.js';
@@ -58,7 +58,7 @@ export function oralSeries(root, sentences, lang, nextBtn) {
     const help = english ? frenchToggle([TIPS.oral[0]]) : null;
     root.replaceChildren(h('p', { class: 'lead', lang: english ? 'en' : null }, arabic ? 'Écoute la lettre, puis dis-la à voix haute. Le téléphone vérifie si c’est la bonne lettre. Il n’y a pas de note.' : TIPS.oral[english ? 1 : 0]), ...(help ? [h('div', { class: 'row tight' }, help.toggle), help.box] : []),
       bar(i, sentences.length, `${arabic ? 'Lettre' : 'Phrase'} ${i + 1} sur ${sentences.length}`), (current = card(sentences[i], lang, next)), next, offerBox() ?? '');
-    scrollTo(0, 0);
+    toTop(root);
   };
   show();
 }

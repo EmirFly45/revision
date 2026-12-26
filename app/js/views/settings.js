@@ -1,6 +1,7 @@
 import { h, add, btn, accordion, toast, ask, download } from '../core/ui.js';
 import { get, save, device, child, setChild, childName, CHILDREN, account, signIn, signOut, syncNow, status, cloudConfig, setCloudConfig, pendingCount, exportBackup, importBackup } from '../core/store.js';
 import { NUMBER, onlineNumber, updateNow } from '../core/update.js';
+import { AR_CREDIT } from '../learn/arabic-voice.js';
 import { voicesFor, chosenVoice, chooseVoice, onVoices, speakPhone } from '../learn/voice.js';
 import { dayKey } from '../learn/plan.js';
 
@@ -71,7 +72,7 @@ function versionCard() {
     state.textContent = n == null ? 'Sans connexion, la dernière version n’a pas pu être vérifiée.' : n > NUMBER ? `La version ${n} est disponible.` : 'C’est la dernière version.';
     if (n > NUMBER) { const go = btn('Mettre à jour maintenant', async () => { go.disabled = true; state.textContent = 'Mise à jour en cours…'; if (await updateNow() === false) { go.disabled = false; state.textContent = 'La mise à jour n’a pas abouti. Vérifiez la connexion, puis réessayez.'; } }); box.append(go); }
   });
-  return h('section', { class: 'card' }, h('h2', {}, `Version ${NUMBER} de l’application`), state, box);
+  return h('section', { class: 'card' }, h('h2', {}, `Version ${NUMBER} de l’application`), state, box, h('p', { class: 'hint' }, AR_CREDIT));
 }
 
 function loginCard() {

@@ -13,9 +13,13 @@ const STEPS = {
 };
 /** Étapes réellement disponibles. En préparation, les mots et les consignes viennent AVANT les exercices. */
 export function stepsOf(l) {
-  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : ['fiche', 'vocab', 'mots', 'anim', 'ecrire', 'questions', 'atelier', 'oral'];
+  // En arabe, tout est sur une seule page : écouter et dire les lettres du jour, une explication si besoin, les exercices,
+  // l'écriture, puis les syllabes en bonus.
+  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : l.subject === 'ar' ? ['oral', 'fiche', 'questions', 'ecrire', 'atelier'] : ['fiche', 'vocab', 'mots', 'anim', 'ecrire', 'questions', 'atelier', 'oral'];
   const has = { consignes: l.consignes?.length, fiche: l.fiche?.length, vocab: l.vocab?.length, mots: l.subject === 'en' && l.vocab?.filter(v => v.fr).length >= 3, anim: l.anim, questions: l.items?.length, oral: l.speak?.filter(Boolean).length, ecrire: l.letters?.length || l.digits?.length, atelier: l.atelier?.length };
-  return order.filter(s => has[s]).map(s => ({ id: s, label: STEPS[s][0], icon: STEPS[s][1], optional: s === 'oral' || s === 'atelier' }));
+  const ar = l.subject === 'ar', what = l.digits?.length ? 'les chiffres' : l.letters?.length ? 'les lettres du jour' : 'les syllabes';
+  const AR = { oral: `J’écoute et je dis ${what}`, fiche: 'Besoin d’une explication ?', questions: 'Je m’exerce', ecrire: `J’écris ${what}`, atelier: 'Bonus : je fabrique des syllabes' };
+  return order.filter(s => has[s]).map(s => ({ id: s, label: ar ? AR[s] : STEPS[s][0], icon: STEPS[s][1], optional: ar ? s === 'fiche' || s === 'atelier' : s === 'oral' || s === 'atelier' }));
 }
 
 /** Plan du jour : une leçon par matière ; d'abord les points fragiles, puis ce qui n'a pas été vu depuis longtemps. */

@@ -263,6 +263,7 @@ export function companion(active = true) {
       row = 0;
       play('tilt');
       if (!active) return say(pick(SOFT, k));
+      if (item.noCold) return say(pick(SOFT, k), [L.okMistake, 'Ce n’est pas grave. On apprend en se trompant !']); // en arabe, une erreur ne touche jamais le renard
       const before = sickLevel(sick.size); sick.add(item.id); const now = sickLevel(sick.size);
       if (now > before) { draw(); return say(pick(SOFT, k), [L.cold, 'Atchoum ! J’ai un petit rhume. Réussis les questions manquées plus tard et je guérirai.']); }
       say(pick(SOFT, k), [L.okMistake, 'Ce n’est pas grave. On apprend en se trompant !']); // une erreur seule ne rend pas malade

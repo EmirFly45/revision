@@ -1,6 +1,6 @@
 // Arabe, avec les mains et les oreilles : tracer chaque lettre au doigt, voir ses formes dans un mot,
 // puis fabriquer des syllabes (une lettre + a, i ou ou) et les écouter. Jamais de note ni de chrono.
-import { h, btn, bar, icon } from '../core/ui.js';
+import { h, btn, bar, icon, toTop } from '../core/ui.js';
 import { speak, stop } from './voice.js';
 import { arabicColor, arabicStyle } from './arabic.js';
 import { LETTRES } from '../content/arabe-islam.js';
@@ -91,7 +91,7 @@ export function writeStep(root, l, nextBtn) {
         out),
       x.digit ? '' : formsCard(x),
       next);
-    scrollTo(0, 0);
+    toTop(root);
   };
   if (list.length) show(); else root.replaceChildren(nextBtn);
 }

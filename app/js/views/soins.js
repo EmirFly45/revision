@@ -21,7 +21,7 @@ const MAX = 6;
  * sinon l'élève ne pourrait pas le soigner.
  */
 export function healable(attempts = list('attempt')) {
-  const sick = toHeal(attempts);
+  const sick = toHeal(attempts.filter(a => a.subject !== 'ar')); // en arabe, une erreur ne rend jamais le renard malade
   if (!sick.length) return [];
   const ids = new Set(sick.map(a => a.itemId)), ok = new Set();
   for (const raw of lessons().filter(l => !l.example)) for (const it of fullLesson(raw).items ?? []) if (ids.has(it.id)) ok.add(it.id);

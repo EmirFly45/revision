@@ -39,6 +39,14 @@ export const btn = (label, onclick, cls = '', props = {}) => h('button', { type:
 export const bar = (done, total, label) => h('div', { class: 'progress' },
   h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(done), 'aria-label': label }, h('div', { class: 'fill', style: `width:${total ? 100 * done / total : 0}%` })),
   h('span', {}, label));
+/** Remonter en haut de l'exercice. Sur une page à plusieurs parties (l'arabe), on remonte seulement au début de la partie,
+ * et pas du tout au premier affichage : l'enfant commence par la première partie de la page. */
+export function toTop(el) {
+  const sec = el?.closest?.('.onepage-sec');
+  if (!sec) return scrollTo(0, 0);
+  if (sec.dataset.quiet) return void delete sec.dataset.quiet;
+  sec.scrollIntoView({ block: 'start' });
+}
 export const accordion = (title, body, { open = false, emoji } = {}) => h('details', { class: 'acc', open },
   h('summary', {}, emoji && h('span', { class: 'emoji', 'aria-hidden': 'true' }, emoji), h('span', {}, title)), h('div', { class: 'acc-body' }, body));
 

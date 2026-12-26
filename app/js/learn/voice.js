@@ -2,6 +2,7 @@
 import { h, icon, toast } from '../core/ui.js';
 import { device } from '../core/store.js';
 import { recording } from './recorded.js';
+import { nativeClip } from './arabic-voice.js';
 
 const synth = globalThis.speechSynthesis;
 let current = null, after = null; // after : prévenu une seule fois, à la fin (true) ou à l'arrêt (false) de la lecture
@@ -67,7 +68,9 @@ export function speak(text, lang = 'fr-FR', slow = false, done = null) {
   const no = message => { toast(message); return false; };
   if (isMuted()) return no('Le son est coupé. Appuie sur le haut-parleur en haut pour l’activer.');
   stop();
-  const rec = player && recording(text, lang);
+  // Une lettre arabe : la vraie voix arabe enregistrée passe avant tout le reste.
+  const native = lang.startsWith('ar') && nativeClip(text);
+  const rec = player && (native ? { later: fetch(native).then(r => r.ok ? r.blob() : Promise.reject(new Error(native))) } : recording(text, lang));
   if (rec) { playClip(rec, slow, done, () => speakPhone(text, lang, slow, done) || done?.(false)); return true; }
   return speakPhone(text, lang, slow, done);
 }

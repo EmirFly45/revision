@@ -574,3 +574,16 @@ test('arabe : tracer, formes, atelier et reconnaissance à l’écoute', async (
   }
   for (const l of ARABE_MEHDI) assert.ok((l.atelier ?? []).length <= 4, l.id);
 });
+
+test('arabe : chaque lettre a sa vraie voix enregistrée', async () => {
+  const { nativeClip, AR_FILES, AR_ORDER } = await import('../app/js/learn/arabic-voice.js');
+  const { LETTRES } = await import('../app/js/content/arabe-islam.js');
+  const { existsSync, statSync, readFileSync } = await import('node:fs');
+  assert.equal(AR_FILES.length, 28);
+  for (const f of AR_FILES) { const p = new URL('../app/' + f, import.meta.url); assert.ok(existsSync(p) && statSync(p).size > 2000, f); }
+  for (const x of Object.values(LETTRES)) { assert.ok(nativeClip(x.say), `nom de ${x.c}`); assert.equal(nativeClip(x.say), nativeClip(x.c)); }
+  assert.equal(nativeClip('ب'), 'sons/ar/02.mp3'); assert.equal(nativeClip('ي'), 'sons/ar/28.mp3'); assert.equal(nativeClip('كِتَاب'), null);
+  assert.equal(new Set(AR_ORDER).size, 28);
+  const sw = readFileSync(new URL('../app/sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("sons/ar/") && sw.includes('js/learn/arabic-voice.js'), 'les sons arabes marchent hors ligne');
+});
