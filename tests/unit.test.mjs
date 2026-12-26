@@ -557,3 +557,20 @@ test('arabe pour Mehdi : jamais plus de 4 lettres nouvelles par leçon, et assez
     assert.ok(l.speak.length <= 4 || l.id === 'ar-6' || l.id === 'ar-5', l.id);
   }
 });
+
+test('arabe : tracer, formes, atelier et reconnaissance à l’écoute', async () => {
+  const { ARABE, ARABE_MEHDI, LETTRES } = await import('../app/js/content/arabe-islam.js');
+  const { stepsOf } = await import('../app/js/learn/plan.js');
+  const { formsOf } = await import('../app/js/learn/arabic-play.js');
+  assert.equal(Object.keys(LETTRES).length, 28);
+  for (const x of Object.values(LETTRES)) assert.ok(x.name && x.say, x.c);
+  assert.equal(formsOf('ب').length, 4);
+  assert.deepEqual(formsOf('د').map(f => f[0]), ['seule', 'à la fin'], 'د ne s’attache pas à la lettre qui suit');
+  for (const l of [...ARABE, ...ARABE_MEHDI]) {
+    const ids = stepsOf(l).map(s => s.id);
+    if (l.letters || l.digits) assert.ok(ids.includes('ecrire'), l.id);
+    if (l.atelier) assert.ok(ids.includes('atelier') && stepsOf(l).find(s => s.id === 'atelier').optional, l.id);
+    for (const it of l.items.filter(i => i.hear)) for (const c of it.choices) assert.ok(it.hear[c], `${it.q} / ${c}`);
+  }
+  for (const l of ARABE_MEHDI) assert.ok((l.atelier ?? []).length <= 4, l.id);
+});

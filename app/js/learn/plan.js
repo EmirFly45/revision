@@ -9,12 +9,13 @@ export const stepId = (lessonId, step, day = dayKey()) => `pas:${day}:${lessonId
 const STEPS = {
   consignes: ['Je découvre les consignes', '🧭'], fiche: ['Je lis la fiche repère', '📄'], vocab: ['Je découvre les mots', '🖼️'], mots: ['Je m’entraîne sur les mots', '🧠'],
   anim: ['Je regarde la règle en action', '🎬'], questions: ['Je fais les exercices', '✏️'], oral: ['Je m’entraîne à parler', '🎤'],
+  ecrire: ['Je trace les lettres', '✍️'], atelier: ['Je fabrique des syllabes', '🧩'],
 };
 /** Étapes réellement disponibles. En préparation, les mots et les consignes viennent AVANT les exercices. */
 export function stepsOf(l) {
-  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : ['fiche', 'vocab', 'mots', 'anim', 'questions', 'oral'];
-  const has = { consignes: l.consignes?.length, fiche: l.fiche?.length, vocab: l.vocab?.length, mots: l.subject === 'en' && l.vocab?.filter(v => v.fr).length >= 3, anim: l.anim, questions: l.items?.length, oral: l.speak?.filter(Boolean).length };
-  return order.filter(s => has[s]).map(s => ({ id: s, label: STEPS[s][0], icon: STEPS[s][1], optional: s === 'oral' }));
+  const order = l.mode === 'preparation' ? ['vocab', 'consignes', 'questions', 'oral'] : ['fiche', 'vocab', 'mots', 'anim', 'ecrire', 'questions', 'atelier', 'oral'];
+  const has = { consignes: l.consignes?.length, fiche: l.fiche?.length, vocab: l.vocab?.length, mots: l.subject === 'en' && l.vocab?.filter(v => v.fr).length >= 3, anim: l.anim, questions: l.items?.length, oral: l.speak?.filter(Boolean).length, ecrire: l.letters?.length || l.digits?.length, atelier: l.atelier?.length };
+  return order.filter(s => has[s]).map(s => ({ id: s, label: STEPS[s][0], icon: STEPS[s][1], optional: s === 'oral' || s === 'atelier' }));
 }
 
 /** Plan du jour : une leçon par matière ; d'abord les points fragiles, puis ce qui n'a pas été vu depuis longtemps. */

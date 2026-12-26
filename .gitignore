@@ -2,3 +2,4 @@
 node_modules/
 *.json.bak
 revision-*.json
+tools/verif/captures/

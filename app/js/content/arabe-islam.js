@@ -251,6 +251,18 @@ export const ISLAM = [
   }),
 ];
 
+// Les lettres de chaque leçon, pour les tracer, voir leurs formes et fabriquer des syllabes : la lettre, comment on la dit (écrit avec nos lettres), et son nom en arabe.
+export const LETTRES = {};
+for (const l of ARABE) {
+  const m = l.title.match(/\(\d\) : (.+)$/);
+  if (!m) continue;
+  const names = Object.fromEntries(l.fiche.flatMap(sec => sec.pairs ?? []).map(([c, label]) => [c, label.match(/« (.+?) »/)?.[1]]));
+  l.letters = m[1].split(' ').map((c, i) => (LETTRES[c] = { c, name: names[c], say: l.speak[i] }));
+  l.atelier = l.letters.map(x => x.c);
+}
+ARABE.find(l => l.id === 'ar-5').atelier = ['ب', 'ت', 'د', 'ل', 'م', 'ن'];
+ARABE.find(l => l.id === 'ar-6').digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
 // Pour Mehdi (dysphasie) : jamais plus de 4 lettres arabes nouvelles à la fois.
 // Chaque leçon de 7 lettres devient deux petites leçons (4 lettres, puis 3), avec seulement les exercices sur ces lettres.
 const BASE = c => (c ?? '').replace(/[أإآٱ]/g, 'ا');
@@ -258,7 +270,7 @@ const lettersIn = t => [...new Set((BASE(t ?? '').normalize('NFD').match(/[\u062
 const shown = it => [it.q, ...(it.choices ?? []), ...(it.pairs ?? []).map(p => p[0]), ...(it.cards ?? []).map(c => c[0])].join(' ');
 function small(l) {
   const m = l.title.match(/^(.*\(\d\)) : (.+)$/);
-  if (!m) return [{ ...l, fiche: l.fiche.flatMap(sec => (sec.pairs?.length ?? 0) > 4 ? [{ ...sec, pairs: sec.pairs.slice(0, 3) }, { ...sec, title: sec.title + ' (suite)', lines: [], pairs: sec.pairs.slice(3) }] : [sec]),
+  if (!m) return [{ ...l, atelier: l.atelier?.slice(0, 4), fiche: l.fiche.flatMap(sec => (sec.pairs?.length ?? 0) > 4 ? [{ ...sec, pairs: sec.pairs.slice(0, 3) }, { ...sec, title: sec.title + ' (suite)', lines: [], pairs: sec.pairs.slice(3) }] : [sec]),
     items: l.items.map(it => it.cards?.length > 4 ? { ...it, cards: it.bins.flatMap((_, b) => it.cards.filter(c => c[1] === b).slice(0, Math.max(1, Math.floor(4 / it.bins.length)))) } : it) }];
   const all = m[2].split(' '), groups = [all.slice(0, 4), all.slice(4)];
   return groups.map((g, k) => {
@@ -266,20 +278,28 @@ function small(l) {
     const fiche = l.fiche.map(sec => sec.pairs ? { ...sec, pairs: sec.pairs.filter(p => g.includes(BASE(p[0]))) } : sec)
       .filter(sec => sec.pairs ? sec.pairs.length : sec.title === 'Bravo !' ? l.id === 'ar-4' && k === 1 : k === 0);
     if (fiche.length < 2) fiche.unshift({ title: 'Petit rappel', icon: '👉', lines: ['L’arabe se lit de droite à gauche.', 'Touche une lettre pour l’entendre.', 'Ensuite, dis-la à voix haute.'] });
-    const items = l.items.filter(it => { const ls = lettersIn(shown(it)); return ls.length ? ok(shown(it)) : k === 0; })
+    const items = l.items.filter(it => !it.drill).filter(it => { const ls = lettersIn(shown(it)); return ls.length ? ok(shown(it)) : k === 0; })
       .map(it => it.cards ? { ...it, cards: it.cards.filter(c => g.includes(BASE(c[0]))) } : it)
       .filter(it => !it.cards || it.cards.length >= 2);
     const said = fiche.flatMap(sec => sec.pairs ?? []).map(([letter, label]) => ({ letter, name: label.match(/« (.+?) »/)?.[1] })).filter(x => x.name);
-    return { ...l, id: `${l.id}${'ab'[k]}`, title: `${m[1].replace(')', `${'ab'[k]})`)} : ${g.join(' ')}`, fiche, items: [...bookLesson('', 'ar', AR_BOOK, '', { fiche: [], items: drill(said) }).items, ...items], speak: l.speak.filter(w => g.includes(BASE(w)[0])) };
+    return { ...l, id: `${l.id}${'ab'[k]}`, title: `${m[1].replace(')', `${'ab'[k]})`)} : ${g.join(' ')}`, letters: l.letters.filter(x => g.includes(x.c)), atelier: l.atelier.filter(c => g.includes(c)), fiche, items: [...bookLesson('', 'ar', AR_BOOK, '', { fiche: [], items: drill(said) }).items, ...items], speak: l.speak.filter(w => g.includes(BASE(w)[0])) };
   });
 }
 /** Exercices simples sur un petit groupe de lettres : la lettre vers son nom, le nom vers la lettre, puis tout relier. */
 function drill(said) {
   const others = (x, n = 2) => said.filter(y => y !== x).slice(0, n);
   return [
+    ...hearIt(said),
     ...said.map(x => ask('Les lettres', `Quelle lettre se dit « ${x.name} » ?`, [x.letter, ...others(x).map(y => [y.letter, `Cette lettre se dit « ${y.name} ».`])], `${x.letter} se dit « ${x.name} ».`)),
-    ...said.map(x => ask('Les lettres', `Comment se dit la lettre ${x.letter} ?`, [x.name, ...others(x).map(y => [y.name, `« ${y.name} », c’est la lettre ${y.letter}.`])], `${x.letter} se dit « ${x.name} ». Touche-la sur la fiche pour l’entendre.`)),
     ar(match('Les lettres', 'Relie chaque lettre à la façon de la dire.', said.slice(0, 4).map(x => [x.letter, x.name]), 'Touche une lettre pour l’entendre.')),
   ];
 }
+/** Reconnaître une lettre à l'écoute : chaque réponse a son haut-parleur, qui dit le nom en arabe. */
+function hearIt(said) {
+  const others = x => { const i = said.indexOf(x); return [said[(i + 1) % said.length], said[(i + 2) % said.length]]; }; // les voisines : souvent la même forme, d'autres points
+  return said.map(x => ask('Les lettres', `Comment se dit la lettre ${x.letter} ?`, [x.name, ...others(x).map(y => [y.name, `« ${y.name} », c’est la lettre ${y.letter}.`])],
+    `${x.letter} se dit « ${x.name} ». Touche le haut-parleur pour l’entendre encore.`, { drill: true, show: x.letter, hear: Object.fromEntries([x, ...others(x)].map(y => [y.name, LETTRES[y.letter]?.say ?? y.letter])) }));
+}
+// Lina aussi reconnaît chaque lettre à l'écoute (7 questions de plus par leçon de lettres).
+for (const l of ARABE) if (l.letters) l.items.push(...bookLesson('', 'ar', AR_BOOK, '', { fiche: [], items: hearIt(l.letters.map(x => ({ letter: x.c, name: x.name }))) }).items);
 export const ARABE_MEHDI = ARABE.flatMap(small);

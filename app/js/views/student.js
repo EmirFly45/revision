@@ -19,6 +19,7 @@ import { arabicStyle } from '../learn/arabic.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
+import { writeStep, workshop } from '../learn/arabic-play.js';
 import { endNote, notesSection } from './notes.js';
 import { foxCard, harvestNote } from './foxes.js';
 import { buddyName } from './cats.js';
@@ -244,6 +245,9 @@ const STEP = {
     }); };
     run();
   },
+
+  ecrire(root, l, { nextBtn }) { writeStep(root, l, nextBtn); },
+  atelier(root, l, { nextBtn }) { workshop(root, l, nextBtn, { slots: child() === 'mehdi' ? 2 : 3 }); },
 
   oral(root, l, { nextBtn }) {
     oralSeries(root, l.speak.filter(Boolean).slice(0, l.subject === 'ar' && child() === 'lina' ? 12 : 4), subject(l.subject).voice, nextBtn);

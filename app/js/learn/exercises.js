@@ -1,5 +1,5 @@
 // Formats d'exercices. Chaque format appelle done(correct) une seule fois ; l'explication s'affiche toujours ensuite.
-import { h, btn, bar } from '../core/ui.js';
+import { h, btn, bar, icon } from '../core/ui.js';
 import { listen, speak, stop, isMuted } from './voice.js';
 import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
@@ -55,7 +55,9 @@ const FORMATS = {
       });
       done(ok, { mine: [c], good: [it.answer] });
     }, 'choice'));
-    return h('div', { class: 'choices' }, buttons);
+    // Reconnaître à l'écoute : chaque réponse a son haut-parleur, qui n'y répond pas.
+    const hear = (c, i) => h('div', { class: 'choice-row' }, buttons[i], h('button', { type: 'button', class: 'chip hear', 'aria-label': `Écouter : ${c}`, onclick: () => speak(it.hear[c], 'ar-SA') }, icon('sound')));
+    return h('div', { class: 'choices' }, it.hear ? it.choices.map(hear) : buttons);
   },
 
   order(it, done) {
@@ -382,7 +384,7 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, engl
         item.extra && h('p', { class: 'tag' }, EXTRA_TAG),
         item.showPic && item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
         en ? englishHead(item, en, retry) : item.audio ? [h('h2', {}, item.q), wordToHear(item.audio)] : [h('h2', {}, item.q), h('div', { class: 'row tight' }, listen(item.q, 'fr-FR', (item.lang === 'en' && inside) || built ? 'Écouter la consigne' : 'Écouter la question'),
-          item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null)],
+          item.lang === 'en' && inside ? listen(item.listen ?? inside, 'en-GB', 'Écouter l’anglais') : null), item.show ? h('p', { class: 'ar-show', lang: 'ar', style: arabicStyle(item.show) }, item.show) : null],
         body, feedback));
     scrollTo(0, 0);
     if (item.audio) speak(item.audio, 'en-GB');
