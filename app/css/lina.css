@@ -22,3 +22,6 @@ body[data-child="lina"] h1 { color: var(--primaire); }
 .zoo small { font-size: .9rem; color: var(--gris); }
 .lina-home { justify-items: center; text-align: center; }
 .lina-home .bubble::before { display: none; }
+/* Écriture arabe : plus grande, de droite à gauche. */
+[lang="ar"] { font-size: 1.6em; direction: rtl; unicode-bidi: isolate; line-height: 1.4; }
+.pairs strong[lang="ar"] { display: block; text-align: left; }

@@ -83,6 +83,10 @@ export const petSvg = (a, o) => a.kind === 'cheval' ? horseSvg(a, o) : catSvg(a,
 
 // ---------- Ce que Lina a gagné ----------
 const totalNow = () => treats(list('attempt'));
+/** Le chat que Lina a choisi pour l'accompagner (parmi ses chats adoptés) ; Calinette au début. */
+const BUDDY = 'compagnon-lina';
+export const buddyPet = () => { const a = COLLECTION.find(x => x.id === device.get(BUDDY) && x.kind === 'chat'); return a && totalNow() >= a.need ? a : CALINETTE; };
+export const buddyName = () => buddyPet().name;
 const treatOf = next => TREAT[next?.kind ?? 'chat'];
 const goal = col => col.next ? `Encore ${plural(col.toNext, treatOf(col.next).one, treatOf(col.next).many)} ${treatOf(col.next).emoji} pour adopter ${col.next.name.replace(/^Le /, 'le ').replace(/^L’/, 'l’')}.` : C.all;
 
@@ -115,12 +119,14 @@ function bubble(pic) {
 
 /** Calinette se tient au-dessus de chaque question : elle encourage, saute de joie, et ne tombe jamais malade. */
 export function linaCompanion(active = true) {
-  const pic = h('div', { class: 'buddy-fox' }, catSvg(CALINETTE)), b = bubble(pic), node = h('div', { class: 'buddy' }, pic, b.node);
+  const pic = h('div', { class: 'buddy-fox' }, catSvg(buddyPet())), b = bubble(pic), node = h('div', { class: 'buddy' }, pic, b.node);
   let row = 0, k = 0, auto = false, then = null;
   const play = cls => { pic.classList.remove('hop', 'tilt'); void pic.offsetWidth; pic.classList.add(cls); };
   const say = (text, extra = null) => { const after = then; then = null; b.say(text, extra, { auto, after }); };
   return {
     node, cured: 0,
+    /** Calinette lit la question elle-même : même voix que ses encouragements, et sa bouche bouge. */
+    read(text) { talk(pic, text); },
     start(i, n, retry, item = null, after = null) {
       k++; auto = !item?.audio; then = after;
       if (i === 0) return say(C.hello);
@@ -144,7 +150,7 @@ export function linaHarvest(gained) {
   const n = gained?.length ?? 0;
   if (!n) return null;
   const after = totalNow(), news = isParent() ? [] : adoptedBetween(after - n, after), col = collection(after);
-  const star = news.at(-1) ?? CALINETTE, pic = h('div', { class: `fox-stage small ${news.length ? 'evolve' : 'happy'}` }, petSvg(star));
+  const star = news.at(-1) ?? buddyPet(), pic = h('div', { class: `fox-stage small ${news.length ? 'evolve' : 'happy'}` }, petSvg(star));
   const b = bubble(pic);
   const box = h('div', { class: 'harvest' }, pic,
     h('p', {}, `Tu as gagné ${plural(n, 'friandise', 'friandises')} pour ta collection.`),
@@ -159,23 +165,27 @@ export function linaHarvest(gained) {
 /** Carte de l'accueil. */
 export function linaCard() {
   const col = collection(totalNow());
-  return h('a', { class: 'card foxcard', href: '#/renards' }, catSvg(CALINETTE),
+  return h('a', { class: 'card foxcard', href: '#/renards' }, catSvg(buddyPet()),
     h('span', {}, h('strong', {}, '🐾 Mes animaux'), h('small', {}, `${plural(col.owned.length, 'animal adopté', 'animaux adoptés')}. ${goal(col)}`)));
 }
 
 /** La page des animaux : Calinette à câliner, puis les chats et l'écurie. */
 export function linaView(root) {
-  const total = totalNow(), col = collection(total), pic = h('div', { class: 'fox-stage' }, catSvg(CALINETTE)), b = bubble(pic);
+  const total = totalNow(), col = collection(total), me = buddyPet(), pic = h('div', { class: 'fox-stage' }, catSvg(me)), b = bubble(pic);
   let k = 0;
   b.say('Coucou Lina ! Tu me fais un câlin ?');
+  const them = n => n.replace(/^(Le |L’)/, m => m === 'Le ' ? 'le ' : 'l’');
   add(root, h('h1', {}, '🐾 Mes animaux'),
-    h('section', { class: 'card lina-home' }, pic, b.node, btn('💗 Faire un câlin à Calinette', () => { pic.classList.remove('happy'); void pic.offsetWidth; pic.classList.add('happy'); b.say(pick(PURR, k++), null, { auto: true }); }, 'soft')),
+    h('section', { class: 'card lina-home' }, pic, b.node, h('p', { class: 'hint' }, `${me.name} t’accompagne dans les exercices. Tu peux choisir un autre chat adopté plus bas.`), btn(`💗 Faire un câlin à ${them(me.name)}`, () => { pic.classList.remove('happy'); void pic.offsetWidth; pic.classList.add('happy'); b.say(pick(PURR, k++), null, { auto: true }); }, 'soft')),
     h('section', { class: 'card' }, h('h2', {}, col.next ? `Prochain animal : ${col.next.name}` : 'Toute la collection est là !'),
       col.next ? h('div', { class: 'progress' }, h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(col.next.need - col.from), 'aria-valuenow': String(total - col.from), 'aria-label': `Friandises pour ${col.next.name}` }, h('div', { class: 'fill', style: `width:${100 * (total - col.from) / (col.next.need - col.from)}%` })), h('span', {}, goal(col))) : h('p', {}, C.all),
       h('p', { class: 'hint' }, 'Chaque bonne réponse rapporte une friandise, même au deuxième essai. Il n’y a pas de chrono, et tes animaux ne perdent jamais rien.')));
   const grid = (title, kind) => h('section', { class: 'card' }, h('h2', {}, title), h('ul', { class: 'zoo' }, COLLECTION.filter(a => a.kind === kind).map(a => {
     const own = total >= a.need;
-    return h('li', { class: own ? 'own' : 'later' }, petSvg(a, { locked: !own, label: own ? a.name : `${a.name}, pas encore adopté` }), h('strong', {}, a.name), h('small', {}, own ? (a.id === 'calinette' ? 'Ta chatte' : 'Adopté') : `${a.need} ${TREAT[a.kind].emoji}`));
+    const chosen = a.id === me.id, choose = own && a.kind === 'chat' && !chosen
+      ? h('button', { type: 'button', class: 'chip tiny', onclick: () => { device.set(BUDDY, a.id); root.replaceChildren(); linaView(root); scrollTo(0, 0); } }, '🐾 Choisir') : null;
+    return h('li', { class: own ? 'own' : 'later' }, petSvg(a, { locked: !own, label: own ? a.name : `${a.name}, pas encore adopté` }), h('strong', {}, a.name),
+      h('small', {}, chosen ? '⭐ Avec toi dans les exercices' : own ? (a.id === 'calinette' ? 'Ta chatte' : 'Adopté') : `${a.need} ${TREAT[a.kind].emoji}`), choose);
   })));
   add(root, grid('😺 Mes chats', 'chat'), grid('🐴 Mon écurie', 'cheval'));
 }

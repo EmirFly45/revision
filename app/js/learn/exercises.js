@@ -5,9 +5,13 @@ import { shuffle } from './generator.js';
 import { inEnglish, frenchHelp, meaningOf } from './english.js';
 import { foodOf } from '../core/foxes.js';
 import { EXTRA_TAG } from './extras.js';
+import { child, device } from '../core/store.js';
+import { SCREEN } from '../content/cat-lines.js';
+import { isArabic, arabicStyle } from './arabic.js';
 import { gainLine, companion, readQuestionOn } from '../views/foxes.js';
+import { buddyName } from '../views/cats.js';
 
-const voice = it => it.lang === 'en' ? 'en-GB' : 'fr-FR';
+const voice = it => it.lang === 'en' ? 'en-GB' : it.lang === 'ar' ? 'ar-SA' : 'fr-FR';
 
 // Consignes des exercices : [français, anglais]. Dans une leçon d'anglais, l'élève lit l'anglais ;
 // le français reste à un toucher, avec le bouton « Aide en français ».
@@ -42,7 +46,7 @@ const quoted = q => /«\s*(.+?)\s*»/.exec(q)?.[1];
 
 const FORMATS = {
   qcm(it, done) {
-    const buttons = it.choices.map(c => btn(c, () => {
+    const buttons = it.choices.map(c => btn(arabic(c) ? h('span', { lang: 'ar', style: arabicStyle(c) }, c) : c, () => {
       const ok = c === it.answer;
       buttons.forEach((b, i) => {
         b.disabled = true;
@@ -94,7 +98,7 @@ const FORMATS = {
     const log = { mine: [], good: [] };
     const note = h('p', { class: 'hint', 'aria-live': 'polite' }, tip(it, 'match'));
     const calm = () => [...L, ...R].forEach(b => b.classList.remove('bad'));
-    const L = it.pairs.map((p, i) => btn(p[0], () => { calm(); L.forEach(b => b.classList.remove('sel')); sel = i; L[i].classList.add('sel'); if (it.lang) speak(p[0], voice(it)); }, 'tile'));
+    const L = it.pairs.map((p, i) => btn(arabic(p[0]) ? h('span', { lang: 'ar', style: arabicStyle(p[0]) }, p[0]) : p[0], () => { calm(); L.forEach(b => b.classList.remove('sel')); sel = i; L[i].classList.add('sel'); if (it.lang) speak(p[0], voice(it)); }, 'tile'));
     const R = right.map((r, k) => btn(r.t, () => {
       calm();
       if (sel == null) { note.textContent = it.en ? 'First, tap a word on the left.' : 'Choisis d’abord un élément à gauche.'; return; }
@@ -112,7 +116,7 @@ const FORMATS = {
     const cards = shuffle(it.cards.map((c, i) => ({ t: c[0], bin: c[1], i })), it.id);
     let k = 0, errors = 0;
     const log = { mine: [], good: [] };
-    const cur = h('div', { class: 'sortcard' }, cards[0].t), note = h('p', { class: 'hint', 'aria-live': 'polite' }, tip(it, 'sort'));
+    const cur = h('div', { class: 'sortcard', lang: arabic(cards[0].t) ? 'ar' : null, style: arabicStyle(cards[0].t) }, cards[0].t), note = h('p', { class: 'hint', 'aria-live': 'polite' }, tip(it, 'sort'));
     const bins = it.bins.map((b, j) => {
       const content = h('div', { class: 'bin-in' });
       const node = h('button', { type: 'button', class: 'bin', onclick: () => {
@@ -120,7 +124,7 @@ const FORMATS = {
         bins.forEach(x => x.classList.remove('bad'));
         if (c.bin !== j) { errors++; node.classList.add('bad'); note1(log.mine, `« ${c.t} » dans « ${b} »`); note1(log.good, `« ${c.t} » dans « ${it.bins[c.bin]} »`); note.textContent = it.en ? '❌ Not this basket. Try the other basket.' : '❌ Ce n’est pas le bon panier. Essaie l’autre panier.'; return; }
         content.append(h('span', {}, c.t)); note.textContent = it.en ? 'Yes, that’s the right basket!' : 'Oui, c’est le bon panier.';
-        if (++k < cards.length) { cur.textContent = cards[k].t; cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop'); }
+        if (++k < cards.length) { cur.textContent = cards[k].t; cur.lang = arabic(cards[k].t) ? 'ar' : ''; cur.style.color = arabicStyle(cards[k].t)?.slice(6) ?? ''; cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop'); }
         else { cur.textContent = it.en ? 'All the words are in a basket.' : 'Tous les mots sont rangés.'; bins.forEach(x => { x.disabled = true; }); done(errors === 0, log); }
       } }, h('strong', {}, b), content);
       return node;
@@ -273,9 +277,12 @@ const note1 = (l, t) => { if (!l.includes(t)) l.push(t); };
 function correction(item, { mine, good }, vocab) {
   const part = (title, texts, cls = '') => h('div', { class: `corr ${cls}` }, h('strong', {}, title), texts.map(t => h('p', {}, t)));
   const chosen = item.type === 'qcm' && meaningOf(mine[0], vocab);
-  return [part(mine.length > 1 ? '❌ Tes erreurs' : '❌ Ta réponse', mine, 'faux'), part(good.length > 1 ? '✅ Les bonnes réponses' : '✅ La bonne réponse', good), part('💡 Explication', [item.why, chosen].filter(Boolean))];
+  const nope = item.type === 'qcm' && item.nope?.[mine[0]]; // pourquoi le choix fait n'est pas le bon
+  return [part(mine.length > 1 ? '❌ Tes erreurs' : '❌ Ta réponse', mine, 'faux'), nope && part(`🤔 Pourquoi pas « ${mine[0]} » ?`, [nope]), part(good.length > 1 ? '✅ Les bonnes réponses' : '✅ La bonne réponse', good), part('💡 Explication', [item.why, chosen].filter(Boolean))];
 }
 
+/** Un texte en écriture arabe : affiché plus grand, de droite à gauche. */
+const arabic = isArabic;
 function mark(b, cls, text) { b.classList.add(cls); b.append(h('small', {}, text)); }
 
 /** Un mot nouveau est montré avant d'être demandé. */
@@ -317,15 +324,23 @@ const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’
  * Une question manquée revient une seule fois à la fin, pour s'entraîner : elle n'est pas recomptée.
  * untilRight (les soins du renard) : elle revient jusqu'à trois fois, pour que l'élève puisse toujours finir de soigner.
  */
-export function runSeries(root, items, { onAnswer, onFree, onEnd, english = false, vocab = [], reward = false, untilRight = false }) {
+/** Série en cours gardée sur le téléphone : l'enfant qui sort peut revenir et continuer (pendant 3 jours). */
+const KEEP_DAYS = 3;
+const keptKey = key => `serie:${child()}:${key}`;
+export const keptSeries = key => { const s = key && device.get(keptKey(key)); return s && Date.now() - s.at < KEEP_DAYS * 864e5 && s.i < s.queue.length ? s : null; };
+
+export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, english = false, vocab = [], reward = false, untilRight = false, keep = null, meta = null }) {
   const queue = items.map(item => ({ item, retry: false }));
   let i = 0, good = 0, first = 0, shown = 0;
   const gained = []; // nourriture des renards gagnée pendant la série
   const buddy = companion(reward); // le renard qui accompagne la série
+  const cat = child() === 'lina' && !english; // avec Lina, l'application parle comme Calinette
+  const remember = (at = i) => { if (keep) try { device.set(keptKey(keep), { at: Date.now(), i: at, good, first, gained, meta, queue }); } catch { /* téléphone plein : la série continue sans être gardée */ } };
 
   function show() {
     stop();
-    if (i >= queue.length) return onEnd({ good, total: first, gained, cured: buddy.cured });
+    if (i >= queue.length) { if (keep) device.set(keptKey(keep), null); return onEnd({ good, total: first, gained, cured: buddy.cured }); }
+    remember();
     const { item, retry, tries = 0, other } = queue[i], lang = voice(item), inside = item.quiet || item.type === 'spell' ? null : quoted(item.q), built = item.type === 'order' || item.type === 'spell';
     if (item.intro && !queue[i].seen) {
       queue[i].seen = true;
@@ -342,12 +357,13 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
         else if (!ok && untilRight && tries < 3) queue.push({ item, retry: true, tries: tries + 1 });
         onAnswer({ item, correct: ok, retry, hinted: !!answer?.hinted, wrote: answer?.mine?.[0], rare: !!(item.ortho && !item.noRare && ok && !retry && !answer?.hinted && !answer?.almost) });
       }
+      remember(i + 1); // la réponse est donnée : en revenant, on passe à la question suivante
       const next = btn(i + 1 < queue.length ? 'Continuer' : 'Terminer', () => { i++; show(); });
       const food = reward && ok ? foodOf({ format: item.audio ? 'ecoute' : item.type, itemId: item.id, notion: item.notion, rare: !!(item.ortho && !item.noRare && !retry && !answer?.hinted && !answer?.almost) }) : null;
       if (food) gained.push(food);
       buddy.answer(ok, item, food);
       feedback.replaceChildren(buddy.node, h('div', { class: `feedback ${ok === false ? 'learn' : 'yes'}` },
-        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : answer?.almost ? 'Presque parfait ! 👍' : ok ? YES[i % YES.length] : 'Pas encore. Voici la correction.'), food && gainLine(food),
+        h('strong', {}, ok === null ? 'Merci, ta réponse est gardée.' : answer?.almost ? (cat ? SCREEN.almost : 'Presque parfait ! 👍') : ok ? (cat ? SCREEN.right : YES)[i % (cat ? SCREEN.right : YES).length] : cat ? SCREEN.wrong(buddyName()) : 'Pas encore. Voici la correction.'), food && gainLine(food),
         answer?.almost ? [h('p', {}, 'Deux morceaux étaient inversés. C’est compté juste. Regarde bien le mot :'), h('p', { class: 'focus-word', lang: 'en' }, item.answer)] : null,
         ok === false ? correction(item, answer, vocab) : h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
         item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
@@ -357,7 +373,8 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
     });
     const me = ++shown;
     // Question en anglais : lue une fois toute seule, juste après le renard (jamais les réponses, jamais quand il faut écouter un mot).
-    const readQ = en && !item.audio && readQuestionOn() && !isMuted() ? () => setTimeout(() => { if (me === shown && root.isConnected && !feedback.childElementCount) speak(en.say, 'en-GB'); }, 350) : null;
+    // Avec Lina, c'est Calinette qui lit la question en français, juste après son encouragement.
+    const readQ = (en || (cat && buddy.read)) && !item.audio && readQuestionOn() && !isMuted() ? () => setTimeout(() => { if (me === shown && root.isConnected && !feedback.childElementCount) en ? speak(en.say, 'en-GB') : buddy.read(item.q); }, 350) : null;
     buddy.start(i, queue.length, retry, item, readQ);
     root.replaceChildren(bar(i, queue.length, en ? `Question ${i + 1} of ${queue.length}` : `Question ${i + 1} sur ${queue.length}`), buddy.node,
       h('section', { class: 'card question' },
@@ -370,5 +387,18 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, english = fals
     scrollTo(0, 0);
     if (item.audio) speak(item.audio, 'en-GB');
   }
-  show();
+  // Une série laissée en route : l'enfant choisit de la continuer ou d'en commencer une nouvelle.
+  const back = keptSeries(keep);
+  if (!back) return show();
+  const her = child() === 'lina';
+  root.replaceChildren(h('section', { class: 'card end resume' },
+    h('span', { class: 'pic', 'aria-hidden': 'true' }, her ? '😺' : '🦊'),
+    h('h2', {}, her ? 'Miaou ! Tu avais commencé cette série.' : 'Tu avais commencé cette série.'),
+    h('p', {}, `Tu ${her ? 't’étais arrêtée' : 't’étais arrêté'} à la question ${back.i + 1} sur ${back.queue.length}. Tes réponses déjà données sont gardées.`),
+    btn('▶️ Continuer là où je me suis arrêté' + (her ? 'e' : ''), () => {
+        queue.splice(0, queue.length, ...back.queue); i = back.i; good = back.good; first = back.first; gained.push(...(back.gained ?? []));
+        onResume?.(back.meta); show();
+      }),
+    btn('Commencer une nouvelle série', () => { device.set(keptKey(keep), null); show(); }, 'soft')));
+  scrollTo(0, 0);
 }

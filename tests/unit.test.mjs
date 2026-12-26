@@ -461,7 +461,18 @@ test('une page couchée ou à l’envers est remise à l’endroit, et le texte 
 });
 
 test('les leçons de français de Lina suivent sa farde, avec des explications et des questions « En plus » repérables', async () => {
-  const { LINA_FR } = await import('../app/js/content/lina-fr.js');
+  const { LINA_FR: ALL, PROG_BOOK } = await import('../app/js/content/lina-fr.js');
+  const LINA_FR = ALL.filter(l => !l.programme), PROG = ALL.filter(l => l.programme);
+  assert.ok(PROG.length >= 10 && PROG.every(l => l.book === PROG_BOOK && /^l5-fr-P-\d+$/.test(l.id)), 'leçons du programme repérées');
+  assert.deepEqual(ALL.slice(0, LINA_FR.length), LINA_FR, 'les fiches de la farde viennent d’abord');
+  for (const l of PROG.map(fullLesson)) {
+    assert.ok(l.fiche.length >= 3 && l.items.length >= 10, l.title);
+    assert.equal(new Set(l.items.map(i => i.id)).size, l.items.length, `${l.title} : identifiants uniques`);
+    for (const t of l.items.flatMap(i => [i, i.alt]).filter(Boolean)) assert.deepEqual(lintItem(t), [], `${l.title} / ${t.q}`);
+  }
+  // Chaque mauvais choix a sa propre explication.
+  for (const t of ALL.flatMap(l => l.items).flatMap(i => [i, i.alt]).filter(t => t?.type === 'qcm'))
+    for (const c of t.choices) if (c !== t.answer) assert.ok(t.nope?.[c], `${t.q} / pourquoi pas « ${c} » ?`);
   const { struggling } = await import('../app/js/learn/extras.js');
   assert.deepEqual(LINA_FR.map(l => l.book.split(' ').at(-1)), ['I.1', 'I.2', 'I.3', 'II.1', 'II.2', 'II.3', 'II.4', 'III.1', 'III.2', 'III.3', 'IV.1']);
   assert.equal(new Set(LINA_FR.map(l => l.id)).size, LINA_FR.length);
@@ -478,4 +489,71 @@ test('les leçons de français de Lina suivent sa farde, avec des explications e
   assert.equal(struggling('x', [a(true, true, 1), a(false, true, 2), a(false, true, 3), a(false, true, 4)]), true, 'trop d’erreurs sur les questions en plus');
   assert.equal(struggling('x', [a(true, true, 1), a(true, true, 2), a(false, true, 3), a(true, true, 4)]), false);
   assert.equal(struggling('x', [1, 2, 3, 4, 5, 6].map(k => a(k === 1, false, k))), true, 'la leçon elle-même est difficile');
+});
+
+test('les autres matières de 5e, l’arabe et la religion : leçons complètes, expliquées, sans plus de 3 choix', async () => {
+  const { LINA_P5 } = await import('../app/js/content/lina-p5.js');
+  const { ARABE, ARABE_MEHDI, ISLAM } = await import('../app/js/content/arabe-islam.js');
+  const { guide } = await import('../app/js/learn/guide.js');
+  const { SUBJECTS } = await import('../app/js/content/subjects.js');
+  const { LINA_FR } = await import('../app/js/content/lina-fr.js');
+  const all = [...LINA_P5, ...ARABE, ...ARABE_MEHDI.filter(l => !ARABE.some(x => x.id === l.id)), ...ISLAM];
+  assert.deepEqual([...new Set(LINA_P5.map(l => l.subject))], ['math', 'sci', 'hg']);
+  assert.ok(LINA_P5.every(l => l.programme && /^l5-(math|sci|hg)-P-\d+$/.test(l.id)), 'repérées comme programme de 5e');
+  assert.ok([...ARABE, ...ISLAM].every(l => l.maison && !l.programme), 'arabe et religion : à la maison, pour les deux enfants');
+  assert.equal(new Set(all.map(l => l.id)).size, all.length);
+  for (const l of all) {
+    assert.ok(SUBJECTS.some(s => s.id === l.subject), l.subject);
+    assert.ok(l.fiche.length >= 2 && l.items.length >= 8, l.title);
+    assert.equal(new Set(l.items.map(i => i.id)).size, l.items.length, `${l.title} : identifiants uniques`);
+    for (const t of l.items) {
+      assert.deepEqual(lintItem(t), [], `${l.title} / ${t.q}`);
+      if (t.type === 'qcm') for (const c of t.choices) if (c !== t.answer) assert.ok(t.nope?.[c], `${t.q} / pourquoi pas « ${c} » ?`);
+      if (t.type === 'match') assert.equal(new Set(t.pairs.map(p => p[1])).size, t.pairs.length, `${t.q} : réponses distinctes`);
+    }
+  }
+  // Chaque page de leçon se construit, même une fiche faite seulement d'un tableau.
+  for (const l of [...LINA_FR, ...all]) assert.ok(guide(fullLesson(l)).length, l.title);
+});
+
+test('une série quittée en route se reprend là où l’enfant s’était arrêté', async () => {
+  const mem = new Map();
+  globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) };
+  const { keptSeries } = await import('../app/js/learn/exercises.js');
+  const { device } = await import('../app/js/core/store.js');
+  const key = k => [...mem.keys()].find(x => x.endsWith(k));
+  assert.equal(keptSeries('l1'), null);
+  device.set('serie:mehdi:l1', { at: Date.now(), i: 3, good: 2, first: 3, queue: [1, 2, 3, 4, 5].map(n => ({ item: { id: 'q' + n } })) });
+  device.set('serie:lina:l1', { at: Date.now(), i: 3, good: 2, first: 3, queue: [1, 2, 3, 4, 5].map(n => ({ item: { id: 'q' + n } })) });
+  assert.ok(key('l1'));
+  const s = keptSeries('l1');
+  assert.equal(s?.i, 3, 'reprise à la 4e question');
+  device.set('serie:mehdi:l1', { at: Date.now() - 4 * 864e5, i: 1, queue: [{}, {}] });
+  device.set('serie:lina:l1', { at: Date.now() - 4 * 864e5, i: 1, queue: [{}, {}] });
+  assert.equal(keptSeries('l1'), null, 'après 3 jours, une nouvelle série commence');
+});
+
+test('arabe : la prononciation est vérifiée par la lettre, et chaque famille de lettres a sa couleur', async () => {
+  const { compare } = await import('../app/js/learn/oral.js');
+  const { arabicColor } = await import('../app/js/learn/arabic.js');
+  const { ARABE } = await import('../app/js/content/arabe-islam.js');
+  assert.equal(compare('بَاء', ['باء']).good, 1);
+  assert.equal(compare('بَاء', ['تاء']).good, 0);
+  assert.equal(compare('أَلِف', ['الف']).good, 1);
+  assert.equal(arabicColor('ب'), arabicColor('ت'));
+  assert.notEqual(arabicColor('ب'), arabicColor('ج'));
+  for (const l of ARABE) {
+    assert.ok(l.speak?.length >= 6, l.id);
+    for (const w of l.speak) assert.ok(arabicColor(w), w);
+  }
+});
+
+test('arabe pour Mehdi : jamais plus de 4 lettres nouvelles par leçon, et assez d’exercices', async () => {
+  const { ARABE_MEHDI } = await import('../app/js/content/arabe-islam.js');
+  for (const l of ARABE_MEHDI) {
+    for (const s of l.fiche) assert.ok((s.pairs?.length ?? 0) <= 4, `${l.id} ${s.title}`);
+    for (const it of l.items) assert.ok((it.cards?.length ?? 0) <= 4 && (it.pairs?.length ?? 0) <= 4, `${l.id} ${it.q}`);
+    assert.ok(l.items.length >= 6, l.id);
+    assert.ok(l.speak.length <= 4 || l.id === 'ar-6' || l.id === 'ar-5', l.id);
+  }
 });

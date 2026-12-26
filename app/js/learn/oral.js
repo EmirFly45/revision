@@ -4,8 +4,10 @@ import { h, btn, bar, icon } from '../core/ui.js';
 import { listen, speak, stop } from './voice.js';
 import { TIPS, frenchToggle } from './exercises.js';
 import { available, installed, install, prepare, understand, isReady, SIZE } from './whisper.js';
+import { isArabic, arabicKey, arabicStyle } from './arabic.js';
 
-const clean = w => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]/gu, '');
+// En arabe, on vérifie la lettre : le mot entendu doit commencer par la bonne lettre.
+const clean = w => isArabic(w) ? arabicKey(w) : w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]/gu, '');
 const parts = w => w.split(/[’'-]/).map(clean).filter(Boolean);
 
 /** Compare la phrase avec ce que le téléphone a compris. hypotheses : plusieurs versions possibles, la meilleure est gardée. */
@@ -50,18 +52,19 @@ export function oralSeries(root, sentences, lang, nextBtn) {
     current?.dispose(); // la phrase d'avant libère son micro et ses minuteries
     stop();
     const last = i === sentences.length - 1;
-    const next = last ? nextBtn : btn('Phrase suivante', () => { i++; show(); });
+    const arabic = lang.startsWith('ar');
+    const next = last ? nextBtn : btn(arabic ? 'Lettre suivante' : 'Phrase suivante', () => { i++; show(); });
     next.classList.add('soft');
     const help = english ? frenchToggle([TIPS.oral[0]]) : null;
-    root.replaceChildren(h('p', { class: 'lead', lang: english ? 'en' : null }, TIPS.oral[english ? 1 : 0]), ...(help ? [h('div', { class: 'row tight' }, help.toggle), help.box] : []),
-      bar(i, sentences.length, `Phrase ${i + 1} sur ${sentences.length}`), (current = card(sentences[i], lang, next)), next, offerBox() ?? '');
+    root.replaceChildren(h('p', { class: 'lead', lang: english ? 'en' : null }, arabic ? 'Écoute la lettre, puis dis-la à voix haute. Le téléphone vérifie si c’est la bonne lettre. Il n’y a pas de note.' : TIPS.oral[english ? 1 : 0]), ...(help ? [h('div', { class: 'row tight' }, help.toggle), help.box] : []),
+      bar(i, sentences.length, `${arabic ? 'Lettre' : 'Phrase'} ${i + 1} sur ${sentences.length}`), (current = card(sentences[i], lang, next)), next, offerBox() ?? '');
     scrollTo(0, 0);
   };
   show();
 }
 
 function card(text, lang, next) {
-  const code = lang.slice(0, 2), line = h('p', { class: 'model', lang: code });
+  const code = lang.slice(0, 2), line = h('p', { class: 'model', lang: code, style: code === 'ar' ? arabicStyle(text) : null });
   // Chaque mot se touche pour l'écouter lentement. Un mot déjà bien dit reste vert d'un essai à l'autre.
   const WORDS = text.split(/\s+/), bare = w => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '');
   const known = new Set(), tries = []; // known : numéros des mots déjà compris ; tries : mots compris à chaque essai de la phrase
@@ -155,6 +158,11 @@ function card(text, lang, next) {
     paint(res);
     const total = res.total, missed = WORDS.map((w, k) => ({ w: bare(w), k })).filter(x => x.w && !known.has(x.k));
     const all = !missed.length;
+    if (code === 'ar') { // une lettre : juste ou pas encore, sans compter de mots
+      out.replaceChildren(h('div', { class: `feedback ${all ? 'yes' : 'learn'}` }, h('strong', {}, all ? '✅ Bravo ! J’ai bien entendu cette lettre.' : 'Pas encore. J’ai entendu un autre son.'),
+        h('p', {}, all ? 'Tu peux passer à la lettre suivante.' : 'Écoute la lettre lentement, puis appuie sur « Parler encore » et dis-la bien fort.')));
+      invite(); out.scrollIntoView({ block: 'nearest' }); return;
+    }
     out.replaceChildren(h('div', { class: `feedback ${all ? 'yes' : 'learn'}` },
       h('strong', {}, all ? '✅ Bravo ! J’ai compris tous les mots.' : `J’ai compris ${res.good} mot${res.good > 1 ? 's' : ''} sur ${res.total}.`),
       progress(total),
@@ -287,7 +295,7 @@ function card(text, lang, next) {
     out.scrollIntoView({ block: 'nearest' });
   }
 
-  const node = h('section', { class: 'card oral' }, line, h('h3', {}, '1. J’écoute'), listen(text, lang, 'Écouter la phrase'), h('h3', {}, '2. Je répète'), talk, say, meter, out);
+  const node = h('section', { class: 'card oral' }, line, h('h3', {}, '1. J’écoute'), listen(text, lang, code === 'ar' ? 'Écouter la lettre' : 'Écouter la phrase'), h('h3', {}, '2. Je répète'), talk, say, meter, out);
   node.dispose = () => { dispose(); talk.disabled = false; };
   return node;
 }

@@ -32,8 +32,9 @@ export function dailyPlan(lessons, attempts, max = 3) {
   for (const a of attempts) last.set(a.lessonId, Math.max(last.get(a.lessonId) ?? 0, a.at));
   const rank = l => {
     const t = last.get(l.id), ex = l.example ? -2000 : 0; // une vraie leçon passe toujours avant une leçon d'exemple
+    const prog = l.programme ? -12 : l.maison ? -8 : 0; // l'arabe et la religion (à la maison) passent après l'école // une leçon du programme hors farde passe après les fiches de la classe
     if (t && dayKey(t) === today) return 1000 + ex; // commencée aujourd'hui : elle reste dans le plan
-    return (weak.get(l.id) ?? 0) + ex + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
+    return (weak.get(l.id) ?? 0) + ex + prog + (t ? Math.min(40, (Date.now() - t) / DAY * 4) : 35);
   };
   const plan = [];
   // Une leçon d'exemple n'est jamais dans le programme de l'élève.

@@ -80,7 +80,7 @@ export function speakPhone(text, lang, slow = false, done = null) {
   const u = new SpeechSynthesisUtterance(text.replace(/…/g, ', ').replace(/·/g, ''));
   const v = voiceFor(lang);
   // Une voix française qui lit de l'anglais donnerait un mauvais modèle : mieux vaut ne rien lire.
-  if (!v && synth.getVoices().length) return no(`La voix ${lang.startsWith('en') ? 'anglaise' : 'française'} est absente de ce téléphone. Un adulte peut l’installer dans les réglages de synthèse vocale.`);
+  if (!v && synth.getVoices().length) return no(`La voix ${lang.startsWith('en') ? 'anglaise' : lang.startsWith('ar') ? 'arabe' : 'française'} est absente de ce téléphone. Un adulte peut l’installer dans les réglages de synthèse vocale.`);
   if (v) u.voice = v;
   u.lang = v?.lang ?? lang; u.rate = slow ? 0.55 : 0.92;
   u.onend = () => { if (current === u) settle(true); };

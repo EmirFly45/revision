@@ -35,7 +35,7 @@ export async function settings(root, alive) {
     const [ln, name] = field('Prénom affiché dans l’application', { type: 'text', value: prefs.name ?? '', autocomplete: 'off' });
     const ex = h('input', { type: 'checkbox', checked: prefs.examples === true }), plus = h('input', { type: 'checkbox', checked: prefs.extras !== false });
     add(root, h('section', { class: 'card' }, h('h2', {}, 'Affichage'), ln, h('label', { class: 'pick' }, ex, h('span', {}, 'Montrer les leçons d’exemple')),
-      child() === 'lina' && h('label', { class: 'pick' }, plus, h('span', {}, 'Proposer les questions « En plus » du programme de 5e primaire (mises de côté toutes seules si une leçon est difficile)')),
+      child() === 'lina' && h('label', { class: 'pick' }, plus, h('span', {}, 'Proposer les questions et les leçons « En plus » du programme de 5e primaire (les questions sont mises de côté toutes seules si une leçon est difficile)')),
       btn('Enregistrer', async () => { await save('reglages', 'reglages', { ...prefs, name: name.value.trim(), examples: ex.checked, ...(child() === 'lina' && { extras: plus.checked }) }); toast('Les réglages sont enregistrés.'); })),
       h('p', { class: 'hint' }, `Ces réglages sont ceux de ${childName()}. Changez d’enfant en haut du Suivi.`));
     const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'sr', onchange: async e => { try { const n = await importBackup(e.target.files[0]); toast(`Sauvegarde relue. Éléments ajoutés ou mis à jour : ${n}.`); } catch { toast('Ce fichier n’est pas une sauvegarde de l’application.'); } } });

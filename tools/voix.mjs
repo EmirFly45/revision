@@ -13,6 +13,9 @@ import { voiceKey, spokenText } from '../app/js/learn/recorded.js';
 import { foxLines } from '../app/js/content/fox-lines.js';
 import { catLines } from '../app/js/content/cat-lines.js';
 import { COURS } from '../app/js/content/vocab-cours.js';
+import { LINA_FR } from '../app/js/content/lina-fr.js';
+import { LINA_P5 } from '../app/js/content/lina-p5.js';
+import { ARABE, ARABE_MEHDI, ISLAM } from '../app/js/content/arabe-islam.js';
 
 const EN = 'en-GB', FR = 'fr-FR';
 export const SAMPLES = { [EN]: 'Hello! My name is Emma. I live in a small village.', [FR]: 'Bonjour ! Je suis prête à lire la leçon.' };
@@ -20,6 +23,7 @@ export function allTexts() {
   const seen = new Map();
   const put = (pack, text, lang) => {
     if (!text || !/[\p{L}\d]/u.test(text)) return;
+    if (lang.startsWith('ar') || /\p{Script=Arabic}/u.test(text)) return; // l'arabe : voix arabe du téléphone (aucune voix arabe enregistrée)
     const key = voiceKey(text, lang), t = spokenText(text), old = seen.get(key);
     if (old && (old.text !== t || old.lang !== lang)) throw Error(`Deux textes ont la même clé : ${old.text} / ${t}`);
     if (!old) seen.set(key, { key, pack, text: t, lang });
@@ -35,11 +39,11 @@ export function allTexts() {
   for (const t of foxLines()) put('renard', t, EN); // tout ce que dit le renard, avec la voix naturelle
   for (const t of catLines()) put('chat', t, FR); // tout ce que dit Calinette, en français
   for (const l of COURS) for (const v of l.vocab) put('cours-mots', v.word, EN); // les mots des fiches du cours
-  for (const l of [...ENGLISH1, ...EXAMPLES].map(fullLesson)) {
+  for (const l of [...ENGLISH1, ...EXAMPLES, ...LINA_FR, ...LINA_P5, ...ARABE, ...ARABE_MEHDI, ...ISLAM].map(fullLesson)) { // les leçons de Lina : la voix de Calinette
     const p = l.id, lang = subject(l.subject).voice, en = l.subject === 'en', f = sigleFilter();
     for (const part of guide(l)) for (const x of part.lines) put(p, x.say, x.lang);
     for (const s of l.fiche ?? []) {
-      for (const t of s.lines) put(p, f(t), FR);
+      for (const t of s.lines ?? []) put(p, f(t), FR);
       for (const [a, b] of s.table ?? []) put(p, `${a.split(',')[0]} ${b.replace('|', '')}`, s.lang === 'en' ? EN : FR);
       for (const [a] of s.pairs ?? []) put(p, a, lang);
       for (const t of s.ex ?? []) put(p, f(t), FR);

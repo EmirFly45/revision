@@ -32,7 +32,7 @@ export function guide(l) {
 
   // En préparation, la feuille n'est pas lue en entier : elle contient les réponses des exercices.
   if (l.mode !== 'preparation') for (const sec of l.fiche ?? []) push(sec.title, sec.icon, [
-    ...sec.lines.map(f).flatMap(t => read(t)),
+    ...(sec.lines ?? []).map(f).flatMap(t => read(t)),
     ...(sec.table ?? []).map(([a, b]) => line(`${a} ${b.replace('|', '')}`, sec.lang === 'en' ? 'en-GB' : 'fr-FR', '', `${a.split(',')[0]} ${b.replace('|', '')}`)),
     ...(sec.pairs ?? []).flatMap(([a, b]) => [line(a, course), line(b, 'fr-FR')]),
     ...(sec.ex ?? []).map(t => line(f(t), 'fr-FR', 'ex')),

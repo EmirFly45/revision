@@ -14,7 +14,7 @@ onmessage = async ({ data: { id, audio, lang } }) => {
   try {
     const run = await load();
     if (!audio) return postMessage({ id, ok: true });
-    const r = await run(audio, { language: lang === 'fr' ? 'french' : 'english', task: 'transcribe', max_new_tokens: 60 });
+    const r = await run(audio, { language: lang === 'fr' ? 'french' : lang === 'ar' ? 'arabic' : 'english', task: 'transcribe', max_new_tokens: 60 });
     postMessage({ id, ok: true, text: r.text.trim() });
   } catch (e) { postMessage({ id, ok: false, error: String(e?.message ?? e) }); }
 };

@@ -1,6 +1,7 @@
 import { h, add, s, accordion, btn, plural, fmtDate } from '../core/ui.js';
 import { list, get, remove, childName, child } from '../core/store.js';
 import { LINA_FR } from '../content/lina-fr.js';
+import { LINA_P5 } from '../content/lina-p5.js';
 import { withExtras, extrasWanted } from '../learn/extras.js';
 import { SUBJECTS } from '../content/subjects.js';
 import { totals, counted, evolution, weekly, byLesson, toReview, DAY } from '../core/score.js';
@@ -91,8 +92,10 @@ function chart(attempts) {
 /** Questions « En plus » (programme de 5e) : où elles sont proposées, où elles attendent. */
 function extrasCard(attempts) {
   const off = LINA_FR.map(l => withExtras(l, attempts)).filter(l => l.extrasOff === 'difficile');
-  return h('section', { class: 'card' }, h('h2', {}, '⭐ Questions « En plus »'),
-    h('p', {}, 'Elles viennent du programme de 5e primaire, pas des fiches de la classe. Lina les voit avec l’étiquette « En plus ».'),
+  const progs = [...LINA_FR, ...LINA_P5].filter(l => l.programme);
+  return h('section', { class: 'card' }, h('h2', {}, '⭐ Questions et leçons « En plus »'),
+    h('p', {}, 'Elles viennent du programme de 5e primaire, pas des fiches de la classe. Lina voit l’étiquette « En plus » sur les questions, et « Programme de 5e primaire » sur les leçons.'),
+    h('p', {}, `${progs.length} leçons du programme complètent la farde : ${progs.map(l => l.title).join(', ')}. Elles passent après les fiches de la classe.`),
     !extrasWanted() ? h('p', {}, 'Elles sont retirées pour le moment (Réglages, Affichage).')
       : off.length ? [h('p', {}, 'Mises de côté parce que la leçon est encore difficile :'), h('ul', { class: 'list' }, off.map(l => h('li', {}, l.title)))]
       : h('p', {}, 'Elles sont proposées dans toutes les leçons de français.'));

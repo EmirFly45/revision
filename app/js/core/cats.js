@@ -3,13 +3,13 @@
 // Pas de minuteur, pas de punition, pas d'animal malade.
 
 /** Calinette accompagne Lina : elle est là dès le début. Couleurs provisoires, à ajuster d'après la vraie Calinette. */
-export const CALINETTE = { id: 'calinette', kind: 'chat', name: 'Calinette', need: 0, fur: '#a7adb5', stripe: '#646c76', light: '#f6f6f6', eyes: '#5aa04a' };
+export const CALINETTE = { id: 'calinette', kind: 'chat', name: 'Calinette', need: 0, fur: '#9a7a52', stripe: '#2b2118', light: '#efe4d0', eyes: '#b9c63c' };
 
 /** La collection, dans l'ordre d'adoption, avec le nombre total de friandises qu'il faut. */
 export const COLLECTION = [
   CALINETTE,
-  { id: 'lucie', kind: 'chat', name: 'Lucie', need: 10, fur: '#f7efe6', patch: '#e89a52', light: '#ffffff', eyes: '#c89a2a' },
-  { id: 'alma', kind: 'cheval', name: 'Alma', need: 25, coat: '#8a4b2a', mane: '#2b1b14' },
+  { id: 'lucie', kind: 'chat', name: 'Lucie', need: 10, fur: '#6b4f3a', stripe: '#2f2219', light: '#ffffff', eyes: '#c89a2a' },
+  { id: 'alma', kind: 'cheval', name: 'Alma', need: 25, coat: '#24242a', mane: '#0e0e11' },
   { id: 'celeste', kind: 'cheval', name: 'Céleste', need: 45, coat: '#e9eef3', mane: '#b9c5d1' },
   { id: 'semmer', kind: 'cheval', name: 'Semmer', need: 70, coat: '#b5582a', mane: '#7d3412' },
   { id: 'siggy', kind: 'cheval', name: 'Siggy', need: 100, coat: '#3a3a44', mane: '#18181e', blaze: true },

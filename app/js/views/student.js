@@ -4,19 +4,24 @@ import { EXAMPLES } from '../content/lessons.js';
 import { ENGLISH1 } from '../content/english1.js';
 import { COURS } from '../content/vocab-cours.js';
 import { LINA_FR } from '../content/lina-fr.js';
-import { withExtras } from '../learn/extras.js';
+import { LINA_P5 } from '../content/lina-p5.js';
+import { ARABE, ARABE_MEHDI, ISLAM } from '../content/arabe-islam.js';
+import { SCREEN } from '../content/cat-lines.js';
+import { withExtras, extrasWanted } from '../learn/extras.js';
 import { subject, SUBJECTS } from '../content/subjects.js';
-import { fullLesson, pairOf } from '../learn/generator.js';
+import { fullLesson, pairOf, shuffle } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
 import { reader } from '../learn/reader.js';
 import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
 import { autoSyll } from '../learn/syllables.js';
 import { runSeries } from '../learn/exercises.js';
+import { arabicStyle } from '../learn/arabic.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
 import { oralSeries } from '../learn/oral.js';
 import { endNote, notesSection } from './notes.js';
 import { foxCard, harvestNote } from './foxes.js';
+import { buddyName } from './cats.js';
 import { weekStrip, seriesSection } from './days.js';
 import { wordsCard, lessonWords, wordsToDo, spellingCard, dailyDone, spellToDo } from './words.js';
 import { sigleFilter } from '../core/quality.js';
@@ -26,7 +31,7 @@ import { shrinkPhoto } from '../import/photo.js';
 // Les leçons d'exemple servent seulement à essayer l'application : cachées tant que le parent ne les montre pas.
 export const showExamples = () => get('reglages')?.examples === true;
 // Leçons intégrées : livre d'anglais et vocabulaire du cours pour Mehdi ; fiches de français de la farde pour Lina.
-const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS] : child() === 'lina' ? LINA_FR.map(l => withExtras(l)) : [];
+const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS, ...ARABE_MEHDI, ...ISLAM] : child() === 'lina' ? [...[...LINA_FR, ...LINA_P5].filter(l => !l.programme || extrasWanted()).map(l => withExtras(l)), ...ARABE, ...ISLAM] : [];
 export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...builtIn(), ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
@@ -81,8 +86,8 @@ export function home(root) {
   const all = lessons(), plan = todayPlan(all), prep = all.filter(l => l.mode === 'preparation' && !l.example), name = get('reglages')?.name;
   const pending = list('document').filter(d => !d.ready).length;
   add(root, 
-    h('h1', {}, name ? `Bonjour ${name} !` : 'Bonjour !'),
-    h('p', { class: 'lead' }, plan.length ? 'Voici ton plan du jour. Tu avances à ton rythme.' : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
+    h('h1', {}, child() === 'lina' ? SCREEN.hello(name) : name ? `Bonjour ${name} !` : 'Bonjour !'),
+    h('p', { class: 'lead' }, plan.length ? (child() === 'lina' ? SCREEN.plan(buddyName()) : 'Voici ton plan du jour. Tu avances à ton rythme.') : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
     plan.length ? todayCard(plan) : null,
     foxCard(),
     weekStrip(),
@@ -142,13 +147,13 @@ const STEP = {
     const f = sigleFilter(), en = l.subject === 'en', imported = !l.items?.length || !(l.example || l.book);
     add(root, h('p', { class: 'lead' }, 'Appuie sur un titre pour ouvrir une partie.'),
       ...l.fiche.map(sec => {
-        const lines = sec.lines.map(f);
+        const lines = (sec.lines ?? []).map(f);
         // Dans un cours d'anglais, une explication en français est lue par la voix française.
         const lang = t => imported && en && (pairOf(t) || langOf(t) === 'en-GB') ? 'en-GB' : 'fr-FR';
         return accordion(sec.title, [
           lines.map(t => h('p', { class: 'ficheline' }, listenMini(t, lang(t)), h('span', {}, t))),
           sec.table && h('table', { class: 'conj', lang: sec.lang }, h('tbody', {}, sec.table.map(([a, b]) => { const [x, y] = b.split('|'); return h('tr', {}, h('th', { scope: 'row' }, a), h('td', {}, x, h('mark', {}, y)), h('td', {}, listenMini(`${a.split(',')[0]} ${x}${y}`, sec.lang === 'en' ? 'en-GB' : 'fr-FR'))); }))),
-          sec.pairs && h('table', { class: 'pairs' }, h('tbody', {}, sec.pairs.map(([a, b]) => h('tr', {}, h('td', {}, listenMini(a, subject(l.subject).voice)), h('td', {}, h('strong', { lang: 'en' }, a), h('span', {}, b)))))),
+          sec.pairs && h('table', { class: 'pairs' }, h('tbody', {}, sec.pairs.map(([a, b]) => h('tr', {}, h('td', {}, listenMini(a, subject(l.subject).voice)), h('td', {}, h('strong', { lang: subject(l.subject).voice.slice(0, 2), style: arabicStyle(a) }, a), h('span', {}, b)))))),
           sec.ex && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple'), sec.ex.map(e => h('p', { class: 'ficheline' }, listenMini(f(e), 'fr-FR'), h('span', {}, f(e))))),
           sec.en && h('div', { class: 'exemple' }, h('strong', {}, 'Exemple en anglais'), sec.en.map(e => h('p', { class: 'ficheline', lang: 'en' }, listenMini(e, 'en-GB'), h('span', {}, e)))),
         ], { emoji: sec.icon });
@@ -214,23 +219,34 @@ const STEP = {
   },
 
   questions(root, l, { finish }) {
-    const items = pickItems(l.items, list('attempt').filter(a => a.lessonId === l.id), child() === 'lina' ? 8 : 6), sessionId = uid();
+    const cat = child() === 'lina';
     if (trying()) add(root, h('p', { class: 'info' }, PARENT_NOTE));
     else if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
     const box = h('div', {}); add(root, box);
-    runSeries(box, items, {
+    // Lina peut choisir de refaire une série tout de suite, pour gagner plus de nourriture : jamais obligatoire.
+    // Lina : 12 questions, les choix dans un autre ordre à chaque série, et un « Défi » qui mélange toutes les leçons de la matière.
+    const run = (defi = false) => {
+      let sessionId = uid();
+      const mine = list('attempt'), pool = defi ? shuffle(builtIn().filter(x => x.subject === l.subject && x.mode !== 'preparation').flatMap(x => x.items.map(it => ({ ...it, from: { id: x.id, title: x.title } }))), sessionId) : l.items;
+      const turn = it => it.choices ? { ...it, choices: shuffle(it.choices, sessionId + it.id) } : it;
+      const items = pickItems(pool, defi ? mine.filter(a => a.subject === l.subject) : mine.filter(a => a.lessonId === l.id), defi ? 15 : cat ? 12 : 6).map(it => cat ? { ...turn(it), ...(it.alt && { alt: turn(it.alt) }) } : it);
+      scrollTo(0, 0); runSeries(box, items, {
+      keep: trying() ? null : l.id + (defi ? ':defi' : ''), meta: { sessionId }, onResume: m => { if (m?.sessionId) sessionId = m.sessionId; }, // sortie en cours de série : elle peut reprendre
       english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [], reward: !trying(),
-      onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: l.id, lessonTitle: l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId, ...(item.extra && { extra: true }) }),
+      onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: item.from?.id ?? l.id, lessonTitle: item.from?.title ?? l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId, ...(item.extra && { extra: true }) }),
       onFree: ({ item, answer }) => trying() || save('answer', uid(), { at: Date.now(), lessonId: l.id, lessonTitle: l.title, prompt: item.sentence ?? item.tiles.join(' / '), answer }),
-      onEnd: ({ good, total, gained, cured }) => { if (!trying()) save('step', stepId(l.id, 'questions'), { lessonId: l.id, step: 'questions', day: dayKey() }); box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'La série est terminée !'),
+      onEnd: ({ good, total, gained, cured }) => { if (!trying()) save('step', stepId(l.id, 'questions'), { lessonId: l.id, step: 'questions', day: dayKey() }); box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, cat ? '😺' : '🌟'), h('h2', {}, cat ? SCREEN.end : 'La série est terminée !'),
         l.mode === 'preparation' ? null : endNote({ good, total }, sessionId),
         h('p', {}, total ? `Tu as trouvé ${plural(good, 'bonne réponse', 'bonnes réponses')} du premier coup, sur ${plural(total, 'question', 'questions')}.` : 'Tes réponses sont gardées pour les vérifier ensemble.'),
-        h('p', {}, total && good < total ? 'Les questions à revoir reviendront dans une prochaine série.' : 'Tu peux être fier de ton travail.'), harvestNote(gained, cured), btn('Continuer', finish))); },
-    });
+        h('p', {}, total && good < total ? (cat ? SCREEN.again : 'Les questions à revoir reviendront dans une prochaine série.') : cat ? SCREEN.proud(buddyName()) : 'Tu peux être fier de ton travail.'), harvestNote(gained, cured),
+        cat && l.mode !== 'preparation' ? [h('p', { class: 'hint' }, SCREEN.moreHint), btn(SCREEN.more, () => run(), 'soft'),
+          btn(`🏆 Défi : 15 questions de toutes tes leçons de ${subject(l.subject).label.toLowerCase()}`, () => run(true), 'soft')] : null, btn('Continuer', finish))); },
+    }); };
+    run();
   },
 
   oral(root, l, { nextBtn }) {
-    oralSeries(root, l.speak.filter(Boolean).slice(0, 4), subject(l.subject).voice, nextBtn);
+    oralSeries(root, l.speak.filter(Boolean).slice(0, l.subject === 'ar' && child() === 'lina' ? 12 : 4), subject(l.subject).voice, nextBtn);
   },
 };
 

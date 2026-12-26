@@ -5,6 +5,8 @@ import { list } from '../core/store.js';
 import { days, dayKey, streak } from '../core/foxes.js';
 import { ENGLISH1 } from '../content/english1.js';
 import { LINA_FR } from '../content/lina-fr.js';
+import { LINA_P5 } from '../content/lina-p5.js';
+import { ARABE, ARABE_MEHDI, ISLAM } from '../content/arabe-islam.js';
 import { COURS } from '../content/vocab-cours.js';
 import { EXAMPLES } from '../content/lessons.js';
 
@@ -13,7 +15,7 @@ import { EXAMPLES } from '../content/lessons.js';
  * (fiche, cartes, oral…) qui n'ont pas de question. Une leçon travaillée un jour compte pour une série ce jour-là.
  */
 function work() {
-  const known = new Map([...ENGLISH1, ...COURS, ...LINA_FR, ...EXAMPLES, ...list('lesson')].map(l => [l.id, l]));
+  const known = new Map([...ENGLISH1, ...COURS, ...LINA_FR, ...LINA_P5, ...ARABE, ...ARABE_MEHDI, ...ISLAM, ...EXAMPLES, ...list('lesson')].map(l => [l.id, l]));
   const steps = list('step').filter(s => s.day && known.has(s.lessonId)).map(s => {
     const [y, m, d] = s.day.split('-').map(Number), noon = new Date(y, m - 1, d, 12).getTime(), l = known.get(s.lessonId);
     return { at: dayKey(s.updatedAt) === s.day ? s.updatedAt : noon, sessionId: `lecon:${s.day}:${s.lessonId}`, lessonTitle: l.title, subject: l.subject, mode: 'preparation', step: true };
