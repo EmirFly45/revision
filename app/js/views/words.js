@@ -20,12 +20,14 @@ export const dailyDone = () => !!get(DAILY());
 const markDaily = () => save('step', DAILY(), { lessonId: 'mots-du-jour', step: 'mots', day: dayKey() });
 
 /** Lance une série sur les mots choisis, puis montre les mots travaillés. onDone est appelé dès la fin de la série. */
-export function trainWords(root, picked, pool, endButtons, onDone = null) {
-  const trying = device.get('role') === 'parent', sessionId = uid(), box = h('div', {});
+export function trainWords(root, picked, pool, endButtons, onDone = null, keep = null) {
+  const trying = device.get('role') === 'parent', box = h('div', {});
+  let sessionId = uid();
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, box);
   runSeries(box, wordSeries(picked, pool, list('attempt'), { audio: !isMuted() && hasVoice('en-GB') }), {
     english: true, vocab: pool, reward: !trying,
+    keep: trying ? null : keep, meta: { sessionId }, onResume: m => { if (m?.sessionId) sessionId = m.sessionId; }, // sortie en cours de série : on reprend à la même question
     onAnswer: ({ item, correct, retry }) => trying || save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: item.audio ? 'ecoute' : item.type, correct, retry, mode: 'revision', sessionId }),
     onEnd: end => { if (!trying) onDone?.(); box.replaceChildren(h('section', { class: 'card end' }, h('span', { class: 'pic', 'aria-hidden': 'true' }, '🌟'), h('h2', {}, 'Bravo, tu as travaillé tes mots !'), endNote(end, sessionId), harvestNote(end.gained, end.cured),
       h('p', {}, 'Voici les mots de cette série. Tu peux les réécouter.'), wordList(picked), endButtons())); },
@@ -58,13 +60,13 @@ export function wordsView(root) {
   const picked = due.length + fresh.length ? [...due, ...fresh] : moreWords(words, attempts);
   add(root, h('h1', {}, 'Mes mots d’anglais'));
   if (words.length < 3) return add(root, h('p', { class: 'info' }, 'Ajoute d’abord une leçon d’anglais avec du vocabulaire.'));
-  trainWords(root, picked, words, () => btn('Retour à l’accueil', () => { location.hash = '#/'; }), markDaily);
+  trainWords(root, picked, words, () => btn('Retour à l’accueil', () => { location.hash = '#/'; }), markDaily, 'mots-du-jour');
 }
 
 /** Étape « Je m'entraîne sur les mots » d'une leçon. */
 export function lessonWords(root, l, nextBtn) {
   const mine = wordsOf([{ ...l, example: false }]);
-  trainWords(root, moreWords(mine, list('attempt')), mine, () => nextBtn, () => { save('step', stepId(l.id, 'mots'), { lessonId: l.id, step: 'mots', day: dayKey() }); markDaily(); });
+  trainWords(root, moreWords(mine, list('attempt')), mine, () => nextBtn, () => { save('step', stepId(l.id, 'mots'), { lessonId: l.id, step: 'mots', day: dayKey() }); markDaily(); }, 'mots:' + l.id);
 }
 
 // ---------- Orthographe : « Spell it! » ----------
@@ -90,9 +92,10 @@ export function spellingCard() {
 }
 
 export function spellingView(root) {
-  const trying = device.get('role') === 'parent', words = bookWords(), attempts = list('attempt'), sessionId = uid();
+  const trying = device.get('role') === 'parent', words = bookWords(), attempts = list('attempt');
+  let sessionId = uid();
   add(root, h('h1', {}, '✍️ Spell it!'));
-  const picked = spellingWords(words, attempts);
+  let picked = spellingWords(words, attempts);
   if (!picked.length) return add(root, h('p', { class: 'info' }, 'Il n’y a pas encore de mots à écrire.'));
   if (trying) add(root, h('p', { class: 'info' }, PARENT_NOTE));
   add(root, h('p', { class: 'lead', lang: 'en' }, 'Look, listen, then spell the word. There is no timer.'));
@@ -102,6 +105,13 @@ export function spellingView(root) {
   const right = new Set();
   const run = (list_, round) => runSeries(box, list_.map(v => spellingItem(v, list('attempt'))), {
     english: true, vocab: words, reward: !trying, untilRight: true,
+    // Sortie en cours de série : on reprend au même mot, et les mots déjà bien écrits aujourd'hui restent comptés.
+    keep: trying ? null : 'orthographe', meta: { sessionId, round, keys: picked.map(v => v.key) },
+    onResume: m => {
+      if (m?.sessionId) sessionId = m.sessionId; if (m?.round) round = m.round;
+      const back = m?.keys && words.filter(v => m.keys.includes(v.key)); if (back?.length) picked = back; // les mots de la série commencée
+      const ids = new Set(picked.map(v => ORTHO + v.key)); for (const a of today(list('attempt'))) if (a.correct && ids.has(a.itemId)) right.add(a.itemId);
+    },
     onAnswer: ({ item, correct, retry, hinted, wrote, rare }) => { if (correct) right.add(item.id); if (!trying) save('attempt', uid(), { at: Date.now(), subject: 'en', lessonId: item.lessonId, lessonTitle: item.lessonTitle, notion: item.notion, itemId: item.id, format: 'spell', correct, retry, hinted, wrote, rare, level: item.level, mode: 'revision', sessionId }); },
     onEnd: end => {
       const missed = picked.filter(v => !right.has(ORTHO + v.key)), left = trying ? 0 : spellToDo() ?? 0;

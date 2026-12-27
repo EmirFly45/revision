@@ -14,7 +14,7 @@ import { guide, langOf } from '../learn/guide.js';
 import { reader } from '../learn/reader.js';
 import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
 import { autoSyll } from '../learn/syllables.js';
-import { runSeries } from '../learn/exercises.js';
+import { runSeries, keptSeries } from '../learn/exercises.js';
 import { arabicStyle, arabicColor } from '../learn/arabic.js';
 import { animation } from '../learn/animations.js';
 import { listen, listenMini, speak } from '../learn/voice.js';
@@ -45,15 +45,19 @@ const isDone = (l, s) => !!get(stepId(l.id, s)) || (s === 'mots' && dailyDone())
 export const badge = id => { const s = subject(id); return h('span', { class: `badge ${s.css}` }, `${s.icon} ${s.label}`); };
 /** Accès direct aux exercices, sans passer par les étapes précédentes. */
 const exBtn = (l, cls = '') => fullLesson(l).items?.length ? btn('✏️ Faire les exercices', () => go(`lecon/${l.id}/questions`), cls) : null;
+/** Exercices commencés puis quittés (par « Cours », l'accueil…) : on y revient toujours là où l'enfant s'est arrêté. */
+const paused = l => trying() ? null : keptSeries(l.id) ?? keptSeries(l.id + ':defi');
+const pausedText = p => `question ${Math.min(p.i + 1, p.queue.length)} sur ${p.queue.length}`;
+const resumeBtn = (l, p) => btn(['▶️ Continuer mes exercices', h('small', {}, `Tu t’es arrêté${child() === 'lina' ? 'e' : ''} à la ${pausedText(p)}.`)], () => go(`lecon/${l.id}/questions`), 'choice');
 const exampleTag = l => l.example && h('span', { class: 'badge plain' }, 'Leçon d’exemple');
 const bookTag = l => l.book && h('span', { class: 'badge plain' }, l.book);
 
 function lessonCard(l, { withPlan } = {}) {
-  const steps = stepsOf(fullLesson(l)).filter(s => !s.optional), done = steps.filter(s => isDone(l, s.id)).length;
+  const steps = stepsOf(fullLesson(l)).filter(s => !s.optional), done = steps.filter(s => isDone(l, s.id)).length, p = paused(l);
   return h('article', { class: 'card lesson' }, h('div', { class: 'row tight' }, badge(l.subject), exampleTag(l), bookTag(l)), h('h3', {}, l.title),
     withPlan && bar(done, steps.length, `${plural(done, 'étape faite', 'étapes faites')} sur ${steps.length}`),
-    btn(done === 0 ? 'Commencer' : done < steps.length ? 'Continuer' : 'Revoir la leçon', () => go('lecon/' + l.id), withPlan ? '' : 'soft'),
-    l.mode === 'preparation' ? null : exBtn(l, 'soft'));
+    p ? resumeBtn(l, p) : btn(done === 0 ? 'Commencer' : done < steps.length ? 'Continuer' : 'Revoir la leçon', () => go('lecon/' + l.id), withPlan ? '' : 'soft'),
+    l.mode === 'preparation' || p ? null : exBtn(l, 'soft'));
 }
 
 /** Programme du jour : les mots d'abord, puis les leçons, dans l'ordre. Un seul gros bouton dit par quoi continuer. */
@@ -63,14 +67,15 @@ function todayCard(plan) {
   const spell = spellToDo();
   if (spell != null) tasks.push({ icon: '✍️', title: 'Spell it! J’écris mes mots', detail: spell ? `${plural(spell, 'mot', 'mots')} à bien écrire, sans chrono` : 'C’est fait pour aujourd’hui.', done: !spell, href: 'orthographe' });
   for (const raw of plan) {
-    const l = fullLesson(raw), must = stepsOf(l).filter(s => !s.optional), next = must.find(s => !isDone(l, s.id)), left = must.filter(s => !isDone(l, s.id)).length;
+    const l = fullLesson(raw), must = stepsOf(l).filter(s => !s.optional), next = must.find(s => !isDone(l, s.id)), left = must.filter(s => !isDone(l, s.id)).length, p = paused(l);
+    if (p) { tasks.push({ icon: subject(l.subject).icon, title: `${subject(l.subject).label} : ${l.title}`, detail: `Exercices commencés : tu continues à la ${pausedText(p)}`, done: false, paused: true, href: l.subject === 'ar' ? `lecon/${l.id}` : `lecon/${l.id}/questions` }); continue; }
     tasks.push({ icon: subject(l.subject).icon, title: `${subject(l.subject).label} : ${l.title}`, detail: next ? `Étape suivante : ${next.label.charAt(0).toLowerCase() + next.label.slice(1)} (${left} sur ${must.length} à faire)` : 'Toutes les étapes sont faites aujourd’hui.', done: !next, href: next && l.subject !== 'ar' ? `lecon/${l.id}/${next.id}` : `lecon/${l.id}` });
   }
   const first = tasks.find(t => !t.done);
   return h('section', { class: 'card today' }, h('h2', {}, '📋 Mon programme du jour'),
     h('ol', { class: 'steps' }, tasks.map((t, i) => h('li', {}, h('a', { href: '#/' + t.href, class: `step ${t.done ? 'done' : ''} ${t === first ? 'next' : ''}` },
       h('span', { class: 'num' }, t.done ? icon('check') : String(i + 1)), h('span', { class: 'emoji', 'aria-hidden': 'true' }, t.icon), h('span', {}, t.title, h('small', {}, t.detail)))))),
-    first ? btn(`${tasks.indexOf(first) === 0 && !tasks.some(t => t.done) ? 'Commencer' : 'Continuer'} : ${first.title}`, () => go(first.href)) : h('p', { class: 'feedback yes' }, '🌟 Ton programme du jour est terminé. Bravo ! Tu peux t’arrêter ou refaire une série.'));
+    first ? btn(`${tasks.indexOf(first) === 0 && !tasks.some(t => t.done) && !first.paused ? 'Commencer' : 'Continuer'} : ${first.title}`, () => go(first.href)) : h('p', { class: 'feedback yes' }, '🌟 Ton programme du jour est terminé. Bravo ! Tu peux t’arrêter ou refaire une série.'));
 }
 
 /** Le programme est choisi une fois par jour, puis il ne bouge plus : rien ne change sous les yeux de l'élève. */
@@ -109,7 +114,7 @@ export function lessonView(root, id) {
     h('h1', {}, l.title),
     l.example && h('p', { class: 'info' }, 'Cette leçon sert à essayer l’application. Elle ne vient pas de tes cours.'),
     bar(done, must.length, done === must.length ? 'Toutes les étapes sont faites aujourd’hui. Bravo !' : `${plural(done, 'étape faite', 'étapes faites')} sur ${must.length}`),
-    exBtn(raw, l.mode === 'preparation' ? 'soft' : ''),
+    paused(l) ? resumeBtn(l, paused(l)) : exBtn(raw, l.mode === 'preparation' ? 'soft' : ''),
     guide(l).length ? btn(['🔊 Fais-moi la leçon', h('small', {}, l.mode === 'preparation' ? 'J’écoute les mots et les consignes, une partie à la fois.' : 'J’écoute la fiche, une partie à la fois.')], () => go(`lecon/${id}/ecouter`), 'choice') : null,
     h('ol', { class: 'steps' }, steps.map((s, i) => h('li', {}, h('a', { href: `#/lecon/${l.id}/${s.id}`, class: `step ${isDone(l, s.id) ? 'done' : ''} ${s === next ? 'next' : ''}` },
       h('span', { class: 'num' }, isDone(l, s.id) ? icon('check') : String(i + 1)), h('span', { class: 'emoji', 'aria-hidden': 'true' }, s.icon),
@@ -245,7 +250,7 @@ const STEP = {
         cat && l.mode !== 'preparation' ? [h('p', { class: 'hint' }, SCREEN.moreHint), btn(SCREEN.more, () => run(), 'soft'),
           btn(`🏆 Défi : 15 questions de toutes tes leçons de ${subject(l.subject).label.toLowerCase()}`, () => run(true), 'soft')] : null, btn('Continuer', finish))); },
     }); };
-    run();
+    run(!keptSeries(l.id) && !!keptSeries(l.id + ':defi')); // un Défi laissé en route reprend aussi là où il s'était arrêté
   },
 
   ecrire(root, l, { nextBtn }) { writeStep(root, l, nextBtn); },
@@ -312,8 +317,10 @@ function arabicPage(root, l, steps) {
     // Les exercices commencent quand l'enfant arrive ici : le compagnon ne parle pas pendant qu'il écoute les lettres.
     const go3 = () => { intro = null; body.replaceChildren(); delete sec.dataset.quiet; STEP.questions(body, l, { finish: async () => { await mark('questions'); goTo(nextOf('questions')); } }); };
     // On apprend les lettres avant de s'exercer : si ① n'a jamais été fait, un rappel doux, jamais un cadenas.
-    const heard = () => !steps.some(x => x.id === 'oral') || isDone(l, 'oral') || everDone(l, 'oral');
-    if (s.id === 'questions') (intro = () => body.replaceChildren(...(heard()
+    const heard = () => !steps.some(x => x.id === 'oral') || isDone(l, 'oral') || everDone(l, 'oral') || paused(l);
+    if (s.id === 'questions') (intro = () => body.replaceChildren(...(paused(l)
+      ? [h('p', {}, `Tu avais commencé tes exercices. Tu t’es arrêté${child() === 'lina' ? 'e' : ''} à la ${pausedText(paused(l))}.`), btn('▶️ Continuer mes exercices', go3)]
+      : heard()
       ? [h('p', {}, child() === 'mehdi' ? 'Des questions courtes sur les lettres du jour.' : 'Des questions sur les lettres du jour. Tu peux écouter chaque réponse.'), btn('▶️ Commencer les exercices', go3)]
       : [h('p', { class: 'ar-first' }, '👂 Avant les exercices, écoute d’abord les lettres du jour en ①. Comme ça, tu les connais !'), btn('⬆️ Écouter d’abord les lettres ①', () => goTo('oral')), btn('Je les connais déjà', go3, 'soft small')])))();
     if (s.id === 'ecrire') writeStep(body, l, doneBtn('ecrire', l.digits?.length ? '✔️ J’ai écrit tous les chiffres' : '✔️ J’ai écrit toutes les lettres'));

@@ -349,11 +349,11 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .form small { color: var(--gris); }
 .palette { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; direction: rtl; }
 .slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; direction: rtl; margin-top: .8rem; }
-.tile { width: 64px; height: 64px; border: 3px solid var(--trait); border-bottom-width: 6px; border-radius: 16px; background: var(--carte); font-size: 2.2rem; cursor: pointer; }
-.slot { display: grid; justify-items: center; gap: .3rem; padding: .35rem .2rem; border: 3px solid var(--trait); border-radius: 16px; background: var(--carte); }
-.slot.on { outline: 4px solid var(--primaire); }
-.slot > span { font-size: 2.4rem; line-height: 1.5; }
-.slot.empty { border-style: dashed; color: var(--gris); min-height: 120px; place-content: center; font-size: 1.6rem; }
+.palette .tile { width: 64px; height: 64px; border: 3px solid var(--trait); border-bottom-width: 6px; border-radius: 16px; background: var(--carte); font-size: 2.2rem; cursor: pointer; }
+.slots .slot { display: grid; justify-items: center; gap: .3rem; padding: .35rem .2rem; border: 3px solid var(--trait); border-radius: 16px; background: var(--carte); }
+.slots .slot.on { outline: 4px solid var(--primaire); }
+.slots .slot > span { font-size: 2.4rem; line-height: 1.5; }
+.slots .slot.empty { border-style: dashed; color: var(--gris); min-height: 120px; place-content: center; font-size: 1.6rem; }
 .vowels { display: flex; gap: .15rem; direction: ltr; }
 .vw { min-width: 28px; padding: 0 .15rem; min-height: 40px; font-size: .95rem; border: 2px solid var(--trait); border-radius: 10px; background: var(--carte); font: inherit; font-weight: 700; color: var(--encre); cursor: pointer; }
 .vw.on { background: var(--primaire); border-color: var(--primaire); color: var(--blanc); }

@@ -329,7 +329,7 @@ const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’
 /** Série en cours gardée sur le téléphone : l'enfant qui sort peut revenir et continuer (pendant 3 jours). */
 const KEEP_DAYS = 3;
 const keptKey = key => `serie:${child()}:${key}`;
-export const keptSeries = key => { const s = key && device.get(keptKey(key)); return s && Date.now() - s.at < KEEP_DAYS * 864e5 && s.i < s.queue.length ? s : null; };
+export const keptSeries = key => { const s = key && device.get(keptKey(key)); return s && Date.now() - s.at < KEEP_DAYS * 864e5 && s.i <= s.queue.length ? s : null; }; // i = longueur : tout est répondu, il ne manquait que la fin
 
 export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, english = false, vocab = [], reward = false, untilRight = false, keep = null, meta = null }) {
   const queue = items.map(item => ({ item, retry: false }));
@@ -392,15 +392,14 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, engl
   // Une série laissée en route : l'enfant choisit de la continuer ou d'en commencer une nouvelle.
   const back = keptSeries(keep);
   if (!back) return show();
+  const restore = () => { queue.splice(0, queue.length, ...back.queue); i = back.i; good = back.good; first = back.first; gained.push(...(back.gained ?? [])); onResume?.(back.meta); show(); };
+  if (back.i >= back.queue.length) return restore(); // la dernière réponse était donnée : on montre directement la fin de la série
   const her = child() === 'lina';
   root.replaceChildren(h('section', { class: 'card end resume' },
     h('span', { class: 'pic', 'aria-hidden': 'true' }, her ? '😺' : '🦊'),
     h('h2', {}, her ? 'Miaou ! Tu avais commencé cette série.' : 'Tu avais commencé cette série.'),
     h('p', {}, `Tu ${her ? 't’étais arrêtée' : 't’étais arrêté'} à la question ${back.i + 1} sur ${back.queue.length}. Tes réponses déjà données sont gardées.`),
-    btn('▶️ Continuer là où je me suis arrêté' + (her ? 'e' : ''), () => {
-        queue.splice(0, queue.length, ...back.queue); i = back.i; good = back.good; first = back.first; gained.push(...(back.gained ?? []));
-        onResume?.(back.meta); show();
-      }),
+    btn('▶️ Continuer là où je me suis arrêté' + (her ? 'e' : ''), restore),
     btn('Commencer une nouvelle série', () => { device.set(keptKey(keep), null); show(); }, 'soft')));
   toTop(root);
 }
