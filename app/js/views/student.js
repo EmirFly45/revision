@@ -273,7 +273,9 @@ function arabicPage(root, l, steps) {
   const must = steps.filter(s => !s.optional), num = ['①', '②', '③', '④', '⑤', '⑥'];
   const head = h('div', {}), end = h('div', {}), all = arabicLessons(), after = all[all.findIndex(x => x.id === l.id) + 1];
   const checks = {};
+  let intro = null; // l'entrée des exercices, redessinée quand ① est fait
   const paint = () => {
+    intro?.();
     const done = must.filter(s => isDone(l, s.id)).length;
     head.replaceChildren(bar(done, must.length, done === must.length ? 'Toute la leçon est faite aujourd’hui. Bravo !' : `${plural(done, 'partie faite', 'parties faites')} sur ${must.length}`));
     for (const [id, el] of Object.entries(checks)) el.replaceChildren(isDone(l, id) ? ' ✅' : '');
@@ -308,8 +310,12 @@ function arabicPage(root, l, steps) {
     add(root, sec);
     if (s.id === 'oral') oralSeries(body, l.speak.filter(Boolean).slice(0, l.letters?.length || (child() === 'lina' ? 12 : 4)), say, doneBtn('oral', l.letters?.length ? '✔️ J’ai écouté et dit toutes les lettres' : '✔️ J’ai fini'));
     // Les exercices commencent quand l'enfant arrive ici : le compagnon ne parle pas pendant qu'il écoute les lettres.
-    const go3 = () => { body.replaceChildren(); delete sec.dataset.quiet; STEP.questions(body, l, { finish: async () => { await mark('questions'); goTo(nextOf('questions')); } }); };
-    if (s.id === 'questions') add(body, h('p', {}, child() === 'mehdi' ? 'Des questions courtes sur les lettres du jour.' : 'Des questions sur les lettres du jour. Tu peux écouter chaque réponse.'), btn('▶️ Commencer les exercices', go3));
+    const go3 = () => { intro = null; body.replaceChildren(); delete sec.dataset.quiet; STEP.questions(body, l, { finish: async () => { await mark('questions'); goTo(nextOf('questions')); } }); };
+    // On apprend les lettres avant de s'exercer : si ① n'a jamais été fait, un rappel doux, jamais un cadenas.
+    const heard = () => !steps.some(x => x.id === 'oral') || isDone(l, 'oral') || everDone(l, 'oral');
+    if (s.id === 'questions') (intro = () => body.replaceChildren(...(heard()
+      ? [h('p', {}, child() === 'mehdi' ? 'Des questions courtes sur les lettres du jour.' : 'Des questions sur les lettres du jour. Tu peux écouter chaque réponse.'), btn('▶️ Commencer les exercices', go3)]
+      : [h('p', { class: 'ar-first' }, '👂 Avant les exercices, écoute d’abord les lettres du jour en ①. Comme ça, tu les connais !'), btn('⬆️ Écouter d’abord les lettres ①', () => goTo('oral')), btn('Je les connais déjà', go3, 'soft small')])))();
     if (s.id === 'ecrire') writeStep(body, l, doneBtn('ecrire', l.digits?.length ? '✔️ J’ai écrit tous les chiffres' : '✔️ J’ai écrit toutes les lettres'));
   });
   add(root, end);
