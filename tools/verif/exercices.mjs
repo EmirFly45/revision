@@ -81,7 +81,7 @@ const PLAYER = String.raw`(() => {
   const pool = document.querySelector('.tiles.pool');
   if (pool && [...pool.querySelectorAll('.tile')].some(vis)) {
     const tiles = () => [...document.querySelectorAll('.tiles.pool .tile')].filter(vis);
-    const lead = txt(document.querySelector('.line.drop')?.parentElement?.querySelector(':scope > strong'));
+    const lead = txt(document.querySelector('.line.drop > strong'));
     let built;
     if (m?.str && wantRight()) {
       let rest = m.str.trim(); if (lead && rest.startsWith(lead)) rest = rest.slice(lead.length);
