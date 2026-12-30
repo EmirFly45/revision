@@ -291,7 +291,16 @@ function arabicPage(root, l, steps) {
   const mark = async id => { if (!trying()) await save('step', stepId(l.id, id), { lessonId: l.id, step: id, day: dayKey() }); paint(); };
   const goTo = id => { const el = document.getElementById('sec-' + id) ?? end; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const nextOf = id => steps.slice(steps.findIndex(s => s.id === id) + 1).find(s => s.id !== 'fiche')?.id;
-  const doneBtn = (id, label) => btn(label, async () => { await mark(id); goTo(nextOf(id)); });
+  // L'étape finie se voit tout de suite, à l'endroit du bouton : ce qu'il reste à faire, puis on y va.
+  const doneBtn = (id, label) => {
+    const b = btn(label, async () => {
+      await mark(id);
+      const todo = must.find(s => !isDone(l, s.id));
+      b.replaceWith(h('div', { class: 'feedback yes', 'aria-live': 'polite' }, h('strong', {}, todo ? `✅ C’est noté ! Il te reste : ${num[steps.indexOf(todo)]} ${todo.label}.` : '✅ C’est noté ! Toute la leçon est faite. Bravo !')));
+      setTimeout(() => goTo(todo?.id ?? 'fin'), 900);
+    });
+    return b;
+  };
   const section = (s, i, hint) => {
     const body = h('div', { class: 'sec-body' });
     checks[s.id] = h('span', {});

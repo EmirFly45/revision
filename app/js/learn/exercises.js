@@ -81,7 +81,7 @@ const FORMATS = {
     const board = arrange({ bank, total: it.parts.length, lang: 'en', label: tip(it, 'word'), checkLabel: tip(it, 'checkWord'), allPlaced: it.en ? LABELS.allPlaced[1] : null, lead: it.prefix && h('strong', {}, it.prefix.trim()),
       hint: tip(it, 'spell'),
       check: got => {
-        const ok = got.join(it.glue) === it.parts.join(it.glue), almost = !ok && it.ortho && swapped(got, it.parts);
+        const ok = got.join(it.glue) === it.parts.join(it.glue), almost = !ok && !!it.ortho && swapped(got, it.parts);
         // Tolérance : deux morceaux inversés, c'est presque parfait. Compté comme juste, avec la bonne orthographe montrée doucement.
         done(ok || almost, { mine: [it.prefix + got.join(it.glue)], good: [it.answer], hinted, almost });
         if (almost) queueMicrotask(() => { // après l'affichage du résultat : en jaune doux, jamais en rouge

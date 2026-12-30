@@ -540,6 +540,10 @@ test('arabe : la prononciation est vérifiée par la lettre, et chaque famille d
   assert.equal(compare('بَاء', ['باء']).good, 1);
   assert.equal(compare('بَاء', ['تاء']).good, 0);
   assert.equal(compare('أَلِف', ['الف']).good, 1);
+  assert.equal(compare('ثَاء', ['تاء']).good, 1, 'th souvent écrit t par la reconnaissance');
+  assert.equal(compare('ثَاء', ['ساء']).good, 1);
+  assert.equal(compare('ذَال', ['زال']).good, 1);
+  assert.equal(compare('تَاء', ['باء']).good, 0, 'les autres lettres restent exactes');
   assert.equal(arabicColor('ب'), arabicColor('ت'));
   assert.notEqual(arabicColor('ب'), arabicColor('ج'));
   for (const l of ARABE) {

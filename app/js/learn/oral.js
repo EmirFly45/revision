@@ -10,10 +10,14 @@ import { isArabic, arabicKey, arabicStyle } from './arabic.js';
 const clean = w => isArabic(w) ? arabicKey(w) : w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\d]/gu, '');
 const parts = w => w.split(/[’'-]/).map(clean).filter(Boolean);
 
+// Ces trois sons (th, dh, Dh) sont souvent écrits t, s, z ou d par la reconnaissance vocale, même bien dits :
+// beaucoup d'arabophones les prononcent ainsi. On les accepte pour ces lettres seulement ; ب et ت restent bien distingués.
+const NEAR = { ث: ['ت', 'س'], ذ: ['ز', 'د'], ظ: ['ز', 'ض'] };
+
 /** Compare la phrase avec ce que le téléphone a compris. hypotheses : plusieurs versions possibles, la meilleure est gardée. */
 export function compare(sentence, hypotheses) {
   const words = sentence.split(/\s+/).map(text => ({ text, need: parts(text) }));
-  const read = t => { const heard = new Set(t.split(/\s+/).flatMap(parts)); return words.map(w => ({ text: w.text, silent: !w.need.length, ok: w.need.every(p => heard.has(p)) })); };
+  const read = t => { const heard = new Set(t.split(/\s+/).flatMap(parts)); return words.map(w => ({ text: w.text, silent: !w.need.length, ok: w.need.every(p => heard.has(p) || NEAR[p]?.some(q => heard.has(q))) })); };
   const score = r => r.filter(w => w.ok && !w.silent).length;
   const best = hypotheses.map(t => ({ heard: t, words: read(t) })).sort((a, b) => score(b.words) - score(a.words))[0];
   const spoken = best.words.filter(w => !w.silent);
