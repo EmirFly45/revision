@@ -49,10 +49,28 @@ export function dailyPlan(lessons, attempts, max = 3) {
 }
 
 /** Série courte : d'abord les questions ratées ou jamais vues, en alternant les formats. */
-export function pickItems(items, attempts, n = 6) {
+/**
+ * Difficulté qui s'adapte, d'après les dernières réponses du premier coup :
+ * 1 = normal ; 2 = 8 bonnes sur les 10 dernières ; 3 = 18 bonnes sur les 20 dernières.
+ * Une erreur fait redescendre tout seul, sans rien retirer à l'enfant.
+ */
+// base : le niveau de départ (Lina commence un cran plus haut, à la demande du parent).
+// Moins de 5 bonnes sur les 10 dernières : un cran plus simple que la base (jamais sous 1).
+export function levelOf(attempts, base = 1) {
+  const first = attempts.filter(a => !a.retry && a.mode !== 'preparation').sort((x, y) => x.at - y.at);
+  const rate = n => { const l = first.slice(-n); return l.length < n ? -1 : l.filter(a => a.correct).length / n; };
+  return Math.max(1, rate(20) >= .9 ? base + 2 : rate(10) >= .8 ? base + 1 : rate(10) >= 0 && rate(10) < .5 ? base - 1 : base);
+}
+const BUILD = new Set(['order', 'spell', 'match', 'sort']);
+/** La question au niveau de l'enfant : un troisième choix quand la leçon en prévoit un. */
+export const atLevel = (it, level) => level > 1 && it.hard ? { ...it, choices: it.hard } : it;
+
+export function pickItems(items, attempts, n = 6, level = 1) {
   const last = new Map();
   for (const a of [...attempts].sort((x, y) => x.at - y.at)) if (!a.retry) last.set(a.itemId, a);
-  const rank = i => { const a = last.get(i.id); return !a ? 1 : !a.correct ? 0 : 2 + a.at / 1e14; };
+  // Plus haut niveau : les phrases à construire et les mots à écrire passent devant les questions à choix.
+  const push = i => level > 1 && BUILD.has(i.type) ? .4 : 0;
+  const rank = i => { const a = last.get(i.id); return (!a ? 1 : !a.correct ? 0 : 2 + a.at / 1e14) - (a && !a.correct ? 0 : push(i)); };
   const pool = items.map((it, i) => [it, rank(it), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, n).map(x => x[0]);
   const out = [];
   while (pool.length) {

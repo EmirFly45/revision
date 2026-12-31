@@ -30,6 +30,14 @@ const FIXED = {
   'Écoute le mot anglais, puis choisis sa traduction.': 'Listen to the English word. Choose the French word.',
   'Construis la phrase avec ces mots. La réponse sera vérifiée avec un adulte ou en classe.': 'Make a sentence with these words. You can check the answer in class or with an adult.',
   'Complète la phrase. La réponse sera vérifiée avec un adulte ou en classe.': 'Complete the sentence. You can check the answer in class or with an adult.',
+  // Unit 2
+  'Dans quel cours fait-on des calculs ?': 'In which lesson do you do sums?',
+  'Dans quel cours parle-t-on du passé ?': 'In which lesson do you learn about the past?',
+  'Relie chaque image à sa matière.': 'Match each picture with its subject.',
+  'Quel jour vient juste après « Monday » ?': 'Which day comes just after Monday?',
+  'Quel jour vient avant « Sunday » ?': 'Which day comes before Sunday?',
+  'Range chaque jour dans le bon panier.': 'Put each day in the right basket.',
+  'Ta professeure s’appelle « Mrs Brown ». Est-ce un homme ou une femme ?': 'Your teacher is “Mrs Brown”. Is it a man or a woman?',
 };
 
 // [question française, question anglaise, question lue par la voix anglaise si elle contient du français]
@@ -53,6 +61,7 @@ const BINS = {
   'Dans le Royaume-Uni': 'In the United Kingdom', 'En dehors du Royaume-Uni': 'Outside the United Kingdom',
   'Le haut du corps': 'The top of the body', 'Le bas du corps': 'The bottom of the body',
   'Des poils ou des cheveux': 'Hair', 'Une marque sur la peau': 'A mark on the skin',
+  'Une langue': 'A language', 'Une autre matière': 'Another subject', 'Un jour d’école': 'A school day', 'Le weekend': 'The weekend',
 };
 
 /**

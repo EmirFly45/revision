@@ -12,7 +12,7 @@ import { subject, SUBJECTS } from '../content/subjects.js';
 import { fullLesson, pairOf, shuffle } from '../learn/generator.js';
 import { guide, langOf } from '../learn/guide.js';
 import { reader } from '../learn/reader.js';
-import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook } from '../learn/plan.js';
+import { stepsOf, stepId, dailyPlan, pickItems, dayKey, fromBook, levelOf, atLevel } from '../learn/plan.js';
 import { autoSyll } from '../learn/syllables.js';
 import { runSeries, keptSeries } from '../learn/exercises.js';
 import { arabicStyle, arabicColor } from '../learn/arabic.js';
@@ -229,16 +229,20 @@ const STEP = {
     const cat = child() === 'lina';
     if (trying()) add(root, h('p', { class: 'info' }, PARENT_NOTE));
     else if (l.mode === 'preparation') add(root, h('p', { class: 'info' }, 'Tu t’entraînes pour le prochain cours. Ces réponses ne changent pas ton pourcentage de réussite.'));
-    const box = h('div', {}); add(root, box);
+    const lvl = h('p', { class: 'info', hidden: true }), box = h('div', {}); add(root, lvl, box);
     // Lina peut choisir de refaire une série tout de suite, pour gagner plus de nourriture : jamais obligatoire.
     // Lina : 12 questions, les choix dans un autre ordre à chaque série, et un « Défi » qui mélange toutes les leçons de la matière.
     const run = (defi = false) => {
       let sessionId = uid();
       const mine = list('attempt'), pool = defi ? shuffle(builtIn().filter(x => x.subject === l.subject && x.mode !== 'preparation').flatMap(x => x.items.map(it => ({ ...it, from: { id: x.id, title: x.title } }))), sessionId) : l.items;
       const turn = it => it.choices ? { ...it, choices: shuffle(it.choices, sessionId + it.id) } : it;
-      const items = pickItems(pool, defi ? mine.filter(a => a.subject === l.subject) : mine.filter(a => a.lessonId === l.id), defi ? 15 : cat ? 12 : 6).map(it => cat ? { ...turn(it), ...(it.alt && { alt: turn(it.alt) }) } : it)
+      // Quand c'est facile pour l'enfant, la série devient doucement plus difficile : un peu plus longue, plus de phrases à construire, un troisième choix.
+      const done = defi ? mine.filter(a => a.subject === l.subject) : mine.filter(a => a.lessonId === l.id), base = cat ? 2 : 1, level = levelOf(done, base);
+      const items = pickItems(pool, done, (defi ? 15 : cat ? 12 : 6) + (level - 1) * (cat ? 2 : 1), level).map(it => atLevel(it, level)).map(it => cat ? { ...turn(it), ...(it.alt && { alt: turn(atLevel(it.alt, level)) }) } : it)
         .map(it => l.subject === 'ar' ? { ...it, noCold: true, ...(it.alt && { alt: { ...it.alt, noCold: true } }) } : it); // en arabe, une erreur ne touche jamais l'animal
-      toTop(box); runSeries(box, items, {
+      lvl.hidden = level <= base || trying(); lvl.textContent = level > base + 1 ? '⭐⭐ Tu réussis très bien : voici une série plus difficile.' : '⭐ Tu réussis bien : la série est un peu plus difficile.';
+      toTop(box);
+      runSeries(box, items, {
       keep: trying() ? null : l.id + (defi ? ':defi' : ''), meta: { sessionId }, onResume: m => { if (m?.sessionId) sessionId = m.sessionId; }, // sortie en cours de série : elle peut reprendre
       english: l.subject === 'en', vocab: l.subject === 'en' ? l.vocab : [], reward: !trying(),
       onAnswer: ({ item, correct, retry }) => trying() || save('attempt', uid(), { at: Date.now(), subject: l.subject, lessonId: item.from?.id ?? l.id, lessonTitle: item.from?.title ?? l.title, notion: item.notion, itemId: item.id, format: item.type, correct, retry, mode: l.mode, sessionId, ...(item.extra && { extra: true }) }),

@@ -7,7 +7,7 @@ import { build, fullLesson, pairOf } from '../app/js/learn/generator.js';
 import { lintItem, lintText, sigleFilter, contrast } from '../app/js/core/quality.js';
 import { evolution, totals, counted, toReview, weekly, DAY } from '../app/js/core/score.js';
 import { guide, langOf } from '../app/js/learn/guide.js';
-import { fromBook, pickItems, dailyPlan, stepsOf } from '../app/js/learn/plan.js';
+import { fromBook, pickItems, dailyPlan, stepsOf, levelOf, atLevel } from '../app/js/learn/plan.js';
 import { allTexts } from '../tools/voix.mjs';
 import { noteOf, seriesNotes, bulletin, generalMean } from '../app/js/core/score.js';
 import { autoSyll } from '../app/js/learn/syllables.js';
@@ -590,4 +590,24 @@ test('arabe : chaque lettre a sa vraie voix enregistrée', async () => {
   assert.equal(new Set(AR_ORDER).size, 28);
   const sw = readFileSync(new URL('../app/sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("sons/ar/") && sw.includes('js/learn/arabic-voice.js'), 'les sons arabes marchent hors ligne');
+});
+test('difficulté qui s’adapte : plus dur quand c’est facile, plus simple après des erreurs', () => {
+  const a = (ok, i) => ({ at: i, correct: ok, itemId: 'q' + i });
+  assert.equal(levelOf([]), 1, 'au début : niveau normal');
+  assert.equal(levelOf(Array.from({ length: 10 }, (_, i) => a(i !== 3, i))), 2, '9 sur 10 : un peu plus difficile');
+  assert.equal(levelOf(Array.from({ length: 20 }, (_, i) => a(i !== 3, i))), 3, '19 sur 20 : encore plus');
+  assert.equal(levelOf([...Array.from({ length: 20 }, (_, i) => a(true, i)), a(false, 20), a(false, 21), a(false, 22)]), 1, 'des erreurs récentes : on redescend');
+  assert.equal(levelOf(Array.from({ length: 12 }, (_, i) => ({ ...a(true, i), retry: true }))), 1, 'les réponses du 2e essai ne comptent pas');
+  assert.equal(levelOf([], 2), 2, 'Lina commence un cran plus haut');
+  assert.equal(levelOf(Array.from({ length: 20 }, (_, i) => a(true, i)), 2), 4, 'Lina : jusqu’au niveau 4');
+  assert.equal(levelOf(Array.from({ length: 10 }, (_, i) => a(i < 3, i)), 2), 1, 'Lina : beaucoup d’erreurs, plus simple');
+  assert.equal(levelOf(Array.from({ length: 10 }, (_, i) => a(i < 3, i))), 1, 'Mehdi ne descend jamais sous 1');
+  for (const l of ENGLISH1.filter(l => l.id.includes('-u2-'))) for (const i of l.items.filter(i => i.type === 'qcm')) {
+    assert.equal(i.choices.length, 2, i.q); assert.equal(atLevel(i, 1), i);
+    const hard = atLevel(i, 2).choices; assert.equal(hard.length, 3, i.q);
+    assert.deepEqual(lintItem({ ...i, choices: hard }), [], i.q); assert.ok(i.choices.every(c => hard.includes(c)));
+  }
+  const items = [{ id: 'a', type: 'qcm' }, { id: 'b', type: 'qcm' }, { id: 'c', type: 'order' }];
+  assert.deepEqual(pickItems(items, [], 2, 1).map(i => i.id).sort(), ['a', 'b']);
+  assert.ok(pickItems(items, [], 2, 2).some(i => i.type === 'order'), 'plus haut niveau : une phrase à construire passe devant');
 });

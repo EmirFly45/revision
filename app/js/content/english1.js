@@ -30,12 +30,15 @@ function wordItems(words) {
 /** L'identifiant d'une question vient de son contenu : en ajouter une ne mélange pas les résultats déjà enregistrés. */
 const itemId = it => [it.type, it.q.replace(/^Remets.*/, ''), it.answer ?? it.pairs?.map(p => p[0]) ?? it.cards.map(c => c[0])].join(' ').toLowerCase().replace(/[^\p{L}\d]+/gu, '-');
 
-function lesson(id, title, pages, { fiche, vocab, anim, items }) {
+// unit : l'unité du livre. easy : deux choix seulement, pour une unité pas encore vue en classe.
+// Le troisième choix est gardé dans « hard » : il apparaît quand l'enfant réussit bien (learn/plan.js, atLevel).
+function lesson(id, title, pages, { fiche, vocab, anim, items, unit = 1, easy = false }) {
   // On alterne une question écrite pour la leçon et une question de vocabulaire.
-  const a = [...items], b = wordItems(vocab), all = [];
+  const two = it => easy && it.choices?.length === 3 ? { ...it, choices: it.choices.slice(0, 2), hard: it.choices } : it;
+  const a = items.map(two), b = wordItems(vocab).map(two), all = [];
   while (a.length || b.length) { if (a.length) all.push(a.shift()); if (b.length) all.push(b.shift()); }
-  return { id: `en1-u1-${id}`, subject: 'en', mode: 'revision', book: `Unit 1 du livre, ${pages}`, title, fiche, vocab, anim,
-    items: all.map(it => ({ id: itemId(it), ...it, ...(it.choices && { choices: shuffle(it.choices, it.q) }) })) };
+  return { id: `en1-u${unit}-${id}`, subject: 'en', mode: 'revision', book: `Unit ${unit} du livre, ${pages}`, title, fiche, vocab, anim,
+    items: all.map(it => ({ id: itemId(it), ...it, ...(it.choices && { choices: shuffle(it.choices, it.q) }), ...(it.hard && { hard: shuffle(it.hard, it.q) }) })) };
 }
 const P = 'Poser une question', C = 'Construire la phrase';
 
@@ -454,6 +457,89 @@ export const ENGLISH1 = [
       fill('Choisir his ou her', 'This is Sara. … eyes are blue.', ['Her', 'His', 'She'], 'Sara est une fille. On dit donc « her eyes ».'),
       fill('Choisir is, has ou wears', 'He … a red cap today.', ['wears', 'is', 'got'], 'On peut enlever une casquette. On utilise donc « wears ».'),
       order(P, 'Does she wear glasses?', '« Does » commence la question. Ensuite viennent le sujet « she » et le verbe « wear ».'),
+    ],
+  }),
+  // UNIT 2 : « A Trip to the Future ». Pas encore vue en classe : on commence par des leçons faciles, avec deux choix.
+  lesson('matieres-1', 'Les matières à l’école', 'pages 64 et 68', { unit: 2, easy: true,
+    fiche: [
+      { title: 'Les matières en anglais', icon: '📚', lines: ['Une matière se dit « a subject ».', 'Beaucoup de noms ressemblent au français.'], pairs: [['maths', 'les maths'], ['history', 'l’histoire'], ['geography', 'la géographie'], ['science', 'les sciences']] },
+      { title: 'Les langues prennent une majuscule', icon: '🔠', lines: ['En anglais, le nom d’une langue commence toujours par une majuscule.', 'C’est vrai aussi quand c’est le nom du cours.'], pairs: [['English', 'l’anglais'], ['French', 'le français'], ['Dutch', 'le néerlandais']] },
+      { title: 'Dire ma matière préférée', icon: '⭐', lines: ['« Favourite » veut dire « préféré ».'], pairs: [['My favourite subject is art.', 'Ma matière préférée est le dessin.']] },
+    ],
+    vocab: [
+      w('maths', 'les maths', '🔢', null, 'We count and measure in maths.', 'On compte et on mesure en maths.'),
+      w('English', 'l’anglais', '🇬🇧', 'ENG·lish', 'We have English every day.', 'Nous avons anglais chaque jour.'),
+      w('French', 'le français', '🇫🇷', null, 'I read a story in French.', 'Je lis une histoire en français.'),
+      w('Dutch', 'le néerlandais', '🇳🇱', null, 'My cousin speaks Dutch.', 'Mon cousin parle néerlandais.'),
+      w('history', 'l’histoire', '🏛️', 'HIS·to·ry', 'In history, we learn about kings and queens.', 'En histoire, on apprend des choses sur les rois et les reines.'),
+      w('geography', 'la géographie', '🗺️', 'ge·OG·ra·phy', 'We look at maps in geography.', 'On regarde des cartes en géographie.'),
+      w('science', 'les sciences', '🔬', 'SCI·ence', 'We look at plants in science.', 'On observe des plantes en sciences.'),
+      w('art', 'le dessin, l’art', '🎨', null, 'In art, I paint a tree.', 'Au cours de dessin, je peins un arbre.'),
+    ],
+    items: [
+      ask('Reconnaître une matière', 'Dans quel cours fait-on des calculs ?', ['maths', 'history', 'art'], 'On fait des calculs au cours de maths : « maths ».'),
+      { type: 'sort', notion: 'Les langues', q: 'Range chaque mot dans le bon panier.', bins: ['Une langue', 'Une autre matière'], cards: [['English', 0], ['maths', 1], ['Dutch', 0], ['geography', 1]], why: '« English » et « Dutch » sont des langues. « Maths » et « geography » sont d’autres matières.' },
+      match('Reconnaître une matière', 'Relie chaque image à sa matière.', [['🎨', 'art'], ['🔬', 'science'], ['🗺️', 'geography']], '🎨 c’est le dessin : « art ». 🔬 ce sont les sciences : « science ». 🗺️ c’est la géographie : « geography ».'),
+      ask('Reconnaître une matière', 'Dans quel cours parle-t-on du passé ?', ['history', 'science', 'art'], 'Le passé, c’est le cours d’histoire : « history ».'),
+      fill('Les langues', 'My teacher comes from London. She teaches … .', ['English', 'Dutch', 'French'], 'À Londres, on parle anglais. Elle donne donc le cours d’anglais : « English ».'),
+      fill('Les langues', 'In Amsterdam, people speak … .', ['Dutch', 'French', 'English'], 'À Amsterdam, aux Pays-Bas, on parle néerlandais : « Dutch », avec une majuscule.'),
+      order(C, 'My favourite subject is art.', 'On commence par « My favourite subject ». Le verbe « is » vient juste après, puis la matière.'),
+    ],
+  }),
+
+  lesson('jours', 'Les jours de la semaine', 'page 73', { unit: 2, easy: true,
+    fiche: [
+      { title: 'Les jours de la semaine', icon: '📅', lines: ['En anglais, la semaine commence aussi le lundi.', 'Tous les jours finissent par « day ».'], pairs: [['Monday', 'lundi'], ['Tuesday', 'mardi'], ['Wednesday', 'mercredi'], ['Thursday', 'jeudi'], ['Friday', 'vendredi'], ['Saturday', 'samedi'], ['Sunday', 'dimanche']] },
+      { title: 'Toujours une majuscule', icon: '🔠', lines: ['En français, on écrit « lundi » sans majuscule.', 'En anglais, un jour commence toujours par une majuscule.'], pairs: [['Monday', 'lundi']] },
+      { title: 'Dire « le lundi »', icon: '💡', lines: ['Devant un jour, on met « on ».'], pairs: [['I play football on Saturday.', 'Je joue au foot le samedi.'], ['We have art on Friday.', 'Nous avons dessin le vendredi.']] },
+      { title: 'Attention : Tuesday et Thursday', icon: '⚠️', lines: ['Ces deux jours se ressemblent.', '« Tue » comme mardi, le 2e jour.', '« Thu » comme jeudi, le 4e jour.'] },
+    ],
+    vocab: [
+      w('Monday', 'lundi', '1️⃣', 'MON·day', 'School starts on Monday.', 'L’école commence le lundi.'),
+      w('Tuesday', 'mardi', '2️⃣', 'TUES·day', 'I have English on Tuesday.', 'J’ai anglais le mardi.', 'tu-th'),
+      w('Wednesday', 'mercredi', '3️⃣', 'WEDNES·day', 'On Wednesday, school finishes early.', 'Le mercredi, l’école finit tôt.'),
+      w('Thursday', 'jeudi', '4️⃣', 'THURS·day', 'We go swimming on Thursday.', 'Nous allons nager le jeudi.', 'tu-th'),
+      w('Friday', 'vendredi', '5️⃣', 'FRI·day', 'Friday is my favourite day.', 'Le vendredi est mon jour préféré.'),
+      w('Saturday', 'samedi', '6️⃣', 'SAT·ur·day', 'I sleep late on Saturday.', 'Je dors tard le samedi.'),
+      w('Sunday', 'dimanche', '7️⃣', 'SUN·day', 'We visit Grandma on Sunday.', 'Nous rendons visite à Mamie le dimanche.'),
+      w('the weekend', 'le weekend', '🛋️', 'the week·END', 'I play games at the weekend.', 'Je joue à des jeux le weekend.'),
+    ],
+    items: [
+      ask('L’ordre des jours', 'Quel jour vient juste après « Monday » ?', ['Tuesday', 'Thursday', 'Sunday'], 'Après lundi vient mardi : « Tuesday ».'),
+      fill('Tuesday ou Thursday', 'Monday, Tuesday, Wednesday, … , Friday.', ['Thursday', 'Tuesday', 'Monday'], 'Entre mercredi et vendredi vient jeudi : « Thursday ». « Tuesday », c’est mardi. Regarde les deux premières lettres : « Tu » pour mardi, « Th » pour jeudi.'),
+      { type: 'sort', notion: 'La semaine et le weekend', q: 'Range chaque jour dans le bon panier.', bins: ['Un jour d’école', 'Le weekend'], cards: [['Monday', 0], ['Saturday', 1], ['Wednesday', 0], ['Sunday', 1]], why: 'On va à l’école du lundi au vendredi. Le samedi (« Saturday ») et le dimanche (« Sunday ») forment le weekend.' },
+      ask('L’ordre des jours', 'Quel jour vient avant « Sunday » ?', ['Saturday', 'Friday', 'Monday'], 'Avant dimanche vient samedi : « Saturday ».'),
+      fill('Dire « le lundi »', 'I play tennis … Saturday.', ['on', 'in', 'at'], 'Devant un jour, on met « on » : « on Saturday ».'),
+      fill('L’ordre des jours', 'Today is Tuesday. Tomorrow is … .', ['Wednesday', 'Monday', 'Friday'], '« Tomorrow » veut dire demain. Après mardi vient mercredi : « Wednesday ».'),
+      order(C, 'I have English on Friday.', 'Le sujet « I » vient en premier, puis « have English ». Le jour vient à la fin, avec « on ».'),
+    ],
+  }),
+
+  lesson('mon-ecole', 'Parler de mon école', 'pages 62 et 67', { unit: 2, easy: true,
+    fiche: [
+      { title: 'Dire ce que je préfère', icon: '⭐', lines: ['« My favourite » veut dire « mon préféré » ou « ma préférée ».'], pairs: [['My favourite subject is science.', 'Ma matière préférée, ce sont les sciences.'], ['My favourite teacher is Mr Smith.', 'Mon professeur préféré est M. Smith.']] },
+      { title: 'Dire si je suis fort ou pas', icon: '💪', lines: ['« Good at » veut dire « doué en ».', '« Bad at » veut dire « nul en ».'], pairs: [['I am good at English.', 'Je suis doué en anglais.'], ['I am bad at Dutch.', 'Je suis nul en néerlandais.']] },
+      { title: 'Dire comment je vais à l’école', icon: '🚌', lines: ['Avec un moyen de transport, je dis « by ».', 'À pied, je dis « on foot ».'], pairs: [['I go to school by bus.', 'Je vais à l’école en bus.'], ['I go to school on foot.', 'Je vais à l’école à pied.']] },
+      { title: 'Mr, Mrs, Ms, Miss', icon: '🧑‍🏫', lines: ['« Mr » pour un homme.', '« Mrs » pour une femme mariée.', '« Ms » pour une femme, mariée ou non.', '« Miss » pour une jeune femme, ou pour une professeure.', 'Après Mr, Mrs ou Ms, on dit le nom de famille.'] },
+    ],
+    vocab: [
+      w('a subject', 'une matière', '📚', 'a SUB·ject', 'Maths is a subject.', 'Les maths sont une matière.'),
+      w('a teacher', 'un professeur', '🧑‍🏫', 'a TEA·cher', 'Our teacher is very kind.', 'Notre professeur est très gentil.'),
+      w('favourite', 'préféré', '⭐', 'FA·vou·rite', 'Blue is my favourite colour.', 'Le bleu est ma couleur préférée.'),
+      w('good at', 'doué en', '💪', null, 'Sam is good at sport.', 'Sam est doué en sport.', 'niveau'),
+      w('bad at', 'nul en', '😕', null, 'I am bad at drawing.', 'Je suis nul en dessin.', 'niveau'),
+      w('by bus', 'en bus', '🚌', null, 'Lea goes to school by bus.', 'Léa va à l’école en bus.', 'trajet'),
+      w('by bike', 'à vélo', '🚲', null, 'My brother goes to school by bike.', 'Mon frère va à l’école à vélo.', 'trajet'),
+      w('on foot', 'à pied', '🚶', null, 'We go to the park on foot.', 'Nous allons au parc à pied.', 'trajet'),
+    ],
+    items: [
+      fill('Dire comment je vais à l’école', 'I go to school … bus.', ['by', 'on', 'in'], 'Avec un moyen de transport, on dit « by » : « by bus ».'),
+      order(C, 'My favourite subject is science.', 'On commence par « My favourite subject ». Le verbe « is » vient juste après, puis la matière.'),
+      ask('Dire si je suis fort ou pas', 'Comment dit-on « Je suis doué en maths » en anglais ?', ['I am good at maths.', 'I am bad at maths.', 'I like maths.'], '« Good at » veut dire « doué en ». « Bad at » veut dire « nul en ».'),
+      fill('Dire comment je vais à l’école', 'I go to school … foot.', ['on', 'by', 'with'], 'À pied se dit « on foot ». C’est le seul qui prend « on ».'),
+      match(P, 'Relie chaque question à la réponse qui va avec elle.', [['What is your favourite subject?', 'It is art.'], ['How do you get to school?', 'By bike.'], ['Who is your favourite teacher?', 'Mrs Brown.']], '« What » demande une chose : la matière. « How » demande comment : à vélo. « Who » demande une personne : Mrs Brown.'),
+      ask('Mr, Mrs, Ms, Miss', 'Ta professeure s’appelle « Mrs Brown ». Est-ce un homme ou une femme ?', ['une femme', 'un homme', 'un enfant'], '« Mrs » s’utilise pour une femme. Pour un homme, on dit « Mr ».'),
+      order(P, 'How do you get to school?', '« How » commence la question. Ensuite viennent « do you », puis « get to school ».'),
     ],
   }),
 ];
