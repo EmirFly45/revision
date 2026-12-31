@@ -202,26 +202,36 @@ function clues(it, en) {
  * Les cases vides sont numérotées : l'enfant voit où poser et combien il en reste.
  */
 function arrange({ bank, total, lang, label, hint, checkLabel, allPlaced, lead, check }) {
-  const built = [];
+  // Une case par place : une étiquette posée dans la case 3 reste dans la case 3, même si la 1 et la 2 sont encore vides.
+  const built = Array(total).fill(null);
   const line = h('div', { class: 'line drop', role: 'group', 'aria-label': label, lang }), pool = h('div', { class: 'tiles pool', lang });
-  const caret = h('span', { class: 'caret', 'aria-hidden': 'true' }), legend = h('p', { class: 'hint', hidden: true }, '🟩 En vert : à la bonne place. 🟥 En rouge : pas à la bonne place.');
+  const legend = h('p', { class: 'hint', hidden: true }, '🟩 En vert : à la bonne place. 🟥 En rouge : pas à la bonne place.');
   const near = (el, e, m = 14) => { const r = el.getBoundingClientRect(); return e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m; };
-  const lineTiles = except => [...line.querySelectorAll('.tile')].filter(x => x !== except);
-  /** Place d'arrivée dans la ligne, d'après la position du doigt. */
-  const spot = (e, except) => {
-    const tiles = lineTiles(except);
-    const k = tiles.findIndex(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2); });
-    return k < 0 ? tiles.length : k;
+  const boxes = () => [...line.querySelectorAll('[data-box]')];
+  /** La case la plus proche du doigt. */
+  const spot = e => {
+    let best = -1, d0 = Infinity;
+    boxes().forEach(x => { const r = x.getBoundingClientRect(), d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (d < d0) { d0 = d; best = +x.dataset.box; } });
+    return best;
   };
+  /** Poser t dans la case k : la lettre qui y était va à l'ancienne place de t (ou retourne en bas). */
+  const put = (t, k) => {
+    const from = built.indexOf(t), was = built[k];
+    if (from >= 0) built[from] = null;
+    built[k] = t;
+    if (was && was !== t && from >= 0) built[from] = was;
+  };
+  let dragged = 0; // l'appui qui finit un glissement ne compte pas aussi comme un toucher
 
-  function grab(e, t, b) {
+  function grab(e, t, b, tap) {
     if (e.button > 0 || b.disabled) return;
     const x0 = e.clientX, y0 = e.clientY, r = b.getBoundingClientRect();
     let ghost = null;
+    const aim = k => boxes().forEach(x => x.classList.toggle('aim', +x.dataset.box === k));
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       if (!ghost) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; // petit mouvement : c'est un simple appui
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 12) return; // petit mouvement : c'est un simple appui
         ghost = b.cloneNode(true);
         ghost.className = 'btn tile ghost'; ghost.setAttribute('aria-hidden', 'true'); ghost.removeAttribute('aria-label');
         Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px`, left: `${r.left}px`, top: `${r.top}px` });
@@ -231,42 +241,41 @@ function arrange({ bank, total, lang, label, hint, checkLabel, allPlaced, lead, 
       ghost.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px) scale(1.08)`;
       const over = near(line, ev);
       line.classList.toggle('over', over);
-      if (over) line.insertBefore(caret, lineTiles(b)[spot(ev, b)] ?? line.querySelector('.slot')); else caret.remove();
+      aim(over ? spot(ev) : -1);
     };
     const end = ev => {
       if (ev.pointerId !== e.pointerId) return;
       removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
       if (!ghost) return;
-      // L'étiquette est redessinée : l'appui qui finit le glissement ne la reprend pas.
-      ghost.remove(); caret.remove(); b.classList.remove('lifted'); line.classList.remove('target', 'over');
+      ghost.remove(); aim(-1); b.classList.remove('lifted'); line.classList.remove('target', 'over');
       if (ev.type === 'pointercancel') return;
-      const at = spot(ev, b), i = built.indexOf(t);
-      if (near(line, ev)) { if (i >= 0) built.splice(i, 1); built.splice(at, 0, t); }
-      else if (i >= 0) built.splice(i, 1); // lâché hors de la ligne : l'étiquette retourne en bas
+      dragged = Date.now();
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 24) tap(); // le doigt a à peine bougé : c'était un toucher
+      else if (near(line, ev)) put(t, spot(ev));
+      else if (built.includes(t)) built[built.indexOf(t)] = null; // lâchée hors de la ligne : l'étiquette retourne en bas
       draw();
     };
     addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   }
 
-  const tile = (t, placed) => {
-    const b = btn(t.w, () => {
-      if (placed) built.splice(built.indexOf(t), 1); else built.push(t);
-      draw();
-    }, 'tile drag');
-    b.addEventListener('pointerdown', e => grab(e, t, b));
+  const tile = (t, k) => {
+    const tap = () => { if (k >= 0) built[k] = null; else built[built.indexOf(null)] = t; }; // toucher : dans la première case vide, ou retour en bas
+    const b = btn(t.w, () => { if (Date.now() - dragged > 500) { tap(); draw(); } }, 'tile drag');
+    if (k >= 0) b.dataset.box = k;
+    b.addEventListener('pointerdown', e => grab(e, t, b, tap));
     return b;
   };
   const verify = btn(checkLabel, () => {
     root.querySelectorAll('button').forEach(b => { b.disabled = true; });
     const { ok, places } = check(built.map(t => t.w));
     line.classList.add(ok ? 'right' : 'bad'); pool.replaceChildren();
-    if (!ok) { lineTiles().forEach((x, i) => x.classList.add(places[i] ? 'good' : 'mine')); legend.hidden = false; }
+    if (!ok) { line.querySelectorAll('.tile').forEach((x, i) => x.classList.add(places[i] ? 'good' : 'mine')); legend.hidden = false; }
   });
   function draw() {
-    line.replaceChildren(...[lead, ...built.map(t => tile(t, true)), ...Array.from({ length: total - built.length }, (_, k) => h('span', { class: 'slot', 'aria-hidden': 'true' }, String(built.length + k + 1)))].filter(Boolean));
+    line.replaceChildren(...[lead, ...built.map((t, k) => t ? tile(t, k) : h('span', { class: 'slot', 'aria-hidden': 'true', 'data-box': k }, String(k + 1)))].filter(Boolean));
     const left = bank.filter(t => !built.includes(t));
-    pool.replaceChildren(...(left.length ? left.map(t => tile(t, false)) : [h('p', { class: 'hint' }, allPlaced ?? `Tout est placé. Relis, puis appuie sur « ${checkLabel} ».`)]));
-    verify.disabled = built.length < total;
+    pool.replaceChildren(...(left.length ? left.map(t => tile(t, -1)) : [h('p', { class: 'hint' }, allPlaced ?? `Tout est placé. Relis, puis appuie sur « ${checkLabel} ».`)]));
+    verify.disabled = built.includes(null);
   }
   const root = h('div', { class: 'arrange' }, h('p', { class: 'hint' }, hint), line, legend, pool, verify);
   draw();
