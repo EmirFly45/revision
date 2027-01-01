@@ -17,7 +17,8 @@ const stem = t => bare(t).replace(/^(?:to|a|an|the|my|i)\s+/, '');
 export const twins = (a, b) => a === b || bare(a.fr) === bare(b.fr) || stem(a.word) === stem(b.word) || (a.twin && a.twin === b.twin);
 
 const ask = (notion, q, choices, why, o = {}) => ({ type: 'qcm', notion, q, choices, answer: choices[0], why, ...o });
-const order = (notion, answer, why) => ({ type: 'order', lang: 'en', notion, q: `Remets les mots dans l’ordre pour former une ${answer.trim().endsWith('?') ? 'question' : 'phrase'}.`, answer, why });
+const order = (notion, answer, why, fr) => ({ type: 'order', lang: 'en', notion, q: `Remets les mots dans l’ordre pour former une ${answer.trim().endsWith('?') ? 'question' : 'phrase'}.`, answer, why, ...(fr && { fr }) });
+const Maj = t => t[0].toUpperCase() + t.slice(1);
 const match = (notion, q, pairs, why) => ({ type: 'match', lang: 'en', notion, q, pairs, why });
 const itemId = it => [it.type, it.q.replace(/^Remets.*/, ''), it.answer ?? it.pairs?.map(p => p[0])].join(' ').toLowerCase().replace(/[^\p{L}\d]+/gu, '-');
 
@@ -129,13 +130,13 @@ const shopItems = shops => shops.flatMap(({ shop, words }, k) => {
   const at = shop.word.replace(/^the /, '');
   return [
     ask('Les magasins', `Dans quel magasin achète-t-on « ${v.fr} » ?`, [shop.word, ...others], `On achète « ${v.word} » (${v.fr}) ${art(shop.fr)} : « ${shop.word} ».`, { lang: 'en' }),
-    order('Dire ce qu’on achète', `At the ${at}, I buy ${v.word}.`, `On commence par le lieu : « At the ${at} ». Puis on dit ce qu’on achète : « I buy ${v.word} ».`),
+    order('Dire ce qu’on achète', `At the ${at}, I buy ${v.word}.`, `On commence par le lieu : « At the ${at} ». Puis on dit ce qu’on achète : « I buy ${v.word} ».`, `${Maj(art(shop.fr))}, j’achète ${v.fr}.`),
   ];
 });
 const shopLesson = (id, title, icon, shops) => theme(id, title, icon,
   [['Les magasins', '🏪', shops.map(s => s.shop)], ...shops.map(s => [`${s.shop.word} : ${s.shop.fr}`, s.shop.emoji, s.words])],
   { lines: ['« What can you buy at… ? » veut dire « Que peux-tu acheter à… ? ».', '« At the…, I buy… » veut dire « À la… / Au…, j’achète… ».'],
-    extra: [...shopItems(shops), order('Dire ce qu’on achète', `What can you buy at the ${shops[0].shop.word.replace(/^the /, '')}?`, '« What can you buy » commence la question. Le magasin vient à la fin.')],
+    extra: [...shopItems(shops), order('Dire ce qu’on achète', `What can you buy at the ${shops[0].shop.word.replace(/^the /, '')}?`, '« What can you buy » commence la question. Le magasin vient à la fin.', `Que peux-tu acheter ${art(shops[0].shop.fr)} ?`)],
     speak: [`What can you buy at the ${shops[0].shop.word.replace(/^the /, '')}?`, ...shops.slice(0, 3).map(s => `At the ${s.shop.word.replace(/^the /, '')}, I buy ${s.words[0].word}.`)] });
 
 const HEALTH = parse(`
@@ -540,7 +541,7 @@ const IAM = parse(`
   cold | froid | 🥶
   warm | chaud | 🥵`);
 
-const say = (n, words, why) => words.filter(v => v.word.split(/\s+/).length >= 3 && /^[\p{L}' ,?!/-]+$/u.test(v.word) && !v.word.includes('/')).map(v => order(n, v.word, why(v)));
+const say = (n, words, why) => words.filter(v => v.word.split(/\s+/).length >= 3 && /^[\p{L}' ,?!/-]+$/u.test(v.word) && !v.word.includes('/')).map(v => order(n, v.word, why(v), v.fr));
 
 export const COURS = [
   shopLesson('magasins-1', 'Les magasins de nourriture', '🛒', SHOPS.slice(0, 5)),

@@ -611,3 +611,12 @@ test('difficulté qui s’adapte : plus dur quand c’est facile, plus simple ap
   assert.deepEqual(pickItems(items, [], 2, 1).map(i => i.id).sort(), ['a', 'b']);
   assert.ok(pickItems(items, [], 2, 2).some(i => i.type === 'order'), 'plus haut niveau : une phrase à construire passe devant');
 });
+
+test('chaque phrase anglaise à remettre en ordre a sa traduction française, montrée après la réponse', async () => {
+  const { COURS } = await import('../app/js/content/vocab-cours.js');
+  const { PHRASES_FR } = await import('../app/js/content/phrases-fr.js');
+  const all = [...ENGLISH1, ...COURS, ...EXAMPLES].flatMap(l => l.items ?? []).flatMap(i => [i, i.alt].filter(Boolean)).filter(i => i.type === 'order' && i.lang === 'en');
+  assert.ok(all.length > 50);
+  for (const i of all) assert.ok(i.fr ?? PHRASES_FR[i.answer], `pas de traduction pour « ${i.answer} »`);
+  assert.equal(COURS.flatMap(l => l.items).find(i => i.answer === 'At the butcher shop, I buy minced meat.')?.fr, 'À la boucherie, j’achète de la viande hachée.');
+});

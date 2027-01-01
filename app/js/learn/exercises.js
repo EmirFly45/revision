@@ -8,6 +8,7 @@ import { EXTRA_TAG } from './extras.js';
 import { child, device } from '../core/store.js';
 import { SCREEN } from '../content/cat-lines.js';
 import { isArabic, arabicStyle } from './arabic.js';
+import { PHRASES_FR } from '../content/phrases-fr.js';
 import { gainLine, companion, readQuestionOn } from '../views/foxes.js';
 import { buddyName } from '../views/cats.js';
 
@@ -328,6 +329,12 @@ function englishHead(item, en, retry) {
     en.french ? h('button', { type: 'button', class: 'chip', onclick: () => speak(en.french, 'fr-FR') }, 'Écouter le mot français') : null, toggle), box];
 }
 
+/** Après la réponse, la phrase anglaise en français : même trouvée par chance, l'enfant repart avec le sens et les mots. */
+function frenchOf(item) {
+  const fr = item.type === 'order' && item.lang === 'en' && (item.fr ?? PHRASES_FR[item.answer]);
+  return fr ? h('div', { class: 'info' }, h('p', {}, h('strong', {}, '🇫🇷 En français : '), fr), listen(fr, 'fr-FR', 'Écouter en français')) : null;
+}
+
 const YES = ['Oui, c’est la bonne réponse !', 'Bravo, tu as trouvé !', 'C’est juste, bien joué !'];
 
 /**
@@ -378,7 +385,8 @@ export function runSeries(root, items, { onAnswer, onFree, onEnd, onResume, engl
         answer?.almost ? [h('p', {}, 'Deux morceaux étaient inversés. C’est compté juste. Regarde bien le mot :'), h('p', { class: 'focus-word', lang: 'en' }, item.answer)] : null,
         ok === false ? correction(item, answer, vocab) : h('p', {}, ok === null ? `Tu as répondu : « ${answer} ». Tu pourras la vérifier en classe ou avec un adulte.` : item.why),
         item.pic && h('span', { class: 'smallpic', 'aria-hidden': 'true' }, item.pic),
-        built || item.sentence ? listen(item.answer && built ? item.answer : item.sentence, lang, item.id.startsWith('mot:') ? 'Écouter le mot' : 'Écouter la phrase') : null, next));
+        built || item.sentence ? listen(item.answer && built ? item.answer : item.sentence, lang, item.id.startsWith('mot:') ? 'Écouter le mot' : 'Écouter la phrase') : null,
+        frenchOf(item), next));
       feedback.scrollIntoView({ block: 'nearest' });
       next.focus({ preventScroll: true });
     });
