@@ -646,3 +646,11 @@ test('le programme du jour contient toujours une leçon d’une évaluation proc
   assert.equal(dailyPlan(all, done, 3, soon).find(l => soon.includes(l.id)).id, 'ev-geo-demo-2');
   assert.deepEqual(dailyPlan(all, [], 3, []).map(l => l.id), dailyPlan(all, []).map(l => l.id));
 });
+
+test('avant l’évaluation de vocabulaire, les mots du jour viennent de ses leçons (l’Unit 1)', async () => {
+  const { EVALUATIONS } = await import('../app/js/content/evaluations-mehdi.js');
+  const voc = EVALUATIONS.filter(e => e.vocab);
+  assert.equal(voc.length, 1);
+  const words = wordsOf(ENGLISH1.filter(l => voc[0].lessons.includes(l.id)));
+  assert.ok(words.length > 100 && words.every(w => w.lessonId.startsWith('en1-u1-')));
+});

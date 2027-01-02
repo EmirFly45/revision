@@ -378,3 +378,9 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .ev .when { font-weight: 700; }
 .ev strong { font-weight: 400; }
 .ev-lesson { border: 2px solid var(--trait); }
+
+/* « Choisir d'autres mots » : un thème par ligne, l'évaluation qui arrive en jaune. */
+.theme { display: flex; justify-content: space-between; align-items: center; gap: .6rem; min-height: 52px; padding: .6rem .8rem; border-radius: 14px; background: var(--doux); color: var(--encre); text-decoration: none; }
+.theme small { color: var(--gris); white-space: nowrap; }
+.themes { display: grid; gap: .6rem; }
+.goal { display: grid; gap: .6rem; padding: .9rem; border-radius: 14px; background: var(--aide-fond); color: var(--aide-texte); box-shadow: inset 0 0 0 2px var(--aide-texte); }

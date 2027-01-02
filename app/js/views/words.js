@@ -4,7 +4,8 @@ import { list, save, uid, device, get, child } from '../core/store.js';
 import { runSeries } from '../learn/exercises.js';
 import { endNote } from './notes.js';
 import { harvestNote } from './foxes.js';
-import { fromBook } from '../learn/plan.js';
+import { fromBook, VOCAB_BOOK } from '../learn/plan.js';
+import { upcoming } from './evaluations.js';
 import { wordsOf, todayWords, moreWords, summary, wordSeries } from '../learn/words.js';
 import { spellingWords, spellingItem, spellingSummary, spellLevels, spellable, ID as ORTHO } from '../learn/spelling.js';
 import { dayKey, stepId } from '../learn/plan.js';
@@ -12,6 +13,18 @@ import { listenMini, isMuted, hasVoice } from '../learn/voice.js';
 import { lessons, stat, PARENT_NOTE } from './student.js';
 
 const bookWords = () => wordsOf(lessons().filter(fromBook));
+/** L'évaluation de vocabulaire qui arrive : jusqu'à son jour, les mots du jour viennent seulement de ses leçons. */
+export const vocabEval = () => upcoming().find(e => e.vocab) ?? null;
+const lessonsOf = ids => ids.map(id => lessons().find(l => l.id === id)).filter(Boolean);
+const evalWords = e => wordsOf(lessonsOf(e.lessons));
+const dailyWords = () => { const e = vocabEval(), w = e && evalWords(e); return w?.length >= 3 ? w : bookWords(); };
+/** Les groupes de mots à choisir : les unités du livre, puis les fiches du cours, puis les autres leçons. */
+const groupOf = l => /^en1-u\d+-/.test(l.id) ? `📗 Unit ${/^en1-u(\d+)-/.exec(l.id)[1]}` : l.book === VOCAB_BOOK ? '📄 Les fiches du cours' : '📘 Mes autres leçons';
+const wordGroups = () => {
+  const groups = new Map();
+  for (const l of lessons().filter(l => fromBook(l) && l.subject === 'en')) { const n = wordsOf([l]).length; if (n) { const g = groupOf(l); groups.set(g, [...(groups.get(g) ?? []), { l, n }]); } }
+  return [...groups].sort(([a], [b]) => (a.startsWith('📗') ? 0 : a.startsWith('📄') ? 1 : 2) - (b.startsWith('📗') ? 0 : b.startsWith('📄') ? 1 : 2) || a.localeCompare(b, 'fr', { numeric: true }));
+};
 const wordList = words => h('ul', { class: 'words' }, words.map(v => h('li', {}, listenMini(v.word, 'en-GB'), v.emoji && h('span', { 'aria-hidden': 'true' }, v.emoji), h('span', {}, h('strong', { lang: 'en' }, v.word), h('small', {}, v.fr)))));
 
 /** « Mes mots du jour » est validé dès qu'une série complète est finie aujourd'hui : on ne la refait pas une deuxième fois. */
@@ -36,7 +49,7 @@ export function trainWords(root, picked, pool, endButtons, onDone = null, keep =
 
 /** Mots à travailler aujourd'hui (0 quand c'est fait). null s'il n'y a pas assez de mots. */
 export function wordsToDo() {
-  const words = bookWords();
+  const words = dailyWords();
   if (words.length < 3) return null;
   if (dailyDone()) return 0;
   const { due, fresh } = todayWords(words, list('attempt'));
@@ -45,18 +58,46 @@ export function wordsToDo() {
 
 /** Carte de l'accueil. */
 export function wordsCard() {
-  const words = bookWords(), attempts = list('attempt');
+  const words = dailyWords(), e = vocabEval(), attempts = list('attempt');
   if (words.length < 3) return null;
   const { due, fresh } = dailyDone() ? { due: [], fresh: [] } : todayWords(words, attempts), known = summary(words, attempts).known.length;
   const todo = [due.length && `${plural(due.length, 'mot', 'mots')} à revoir`, fresh.length && plural(fresh.length, 'nouveau mot', 'nouveaux mots')].filter(Boolean).join(' et ');
   return h('article', { class: 'card lesson' }, h('h2', {}, '🧠 Mes mots d’anglais du jour'),
-    h('p', {}, todo ? `Aujourd’hui : ${todo}.` : 'Tous tes mots du jour sont faits. Bravo !'),
+    h('p', {}, todo ? `Aujourd’hui : ${todo}.` : 'Tous tes mots du jour sont faits. Bravo !', e ? ` Ce sont des mots de ton évaluation du ${e.date}.` : ''),
     known ? h('p', {}, `Tu connais déjà bien ${plural(known, 'mot', 'mots')}.`) : null,
-    btn(todo ? 'Travailler mes mots' : 'Encore quelques mots', () => { location.hash = '#/mots'; }, todo ? '' : 'soft'));
+    btn(todo ? 'Travailler mes mots' : 'Encore quelques mots', () => { location.hash = '#/mots'; }, todo ? '' : 'soft'),
+    btn('📚 Choisir d’autres mots', () => { location.hash = '#/mots/choisir'; }, 'soft'));
 }
 
-export function wordsView(root) {
-  const words = bookWords(), attempts = list('attempt'), { due, fresh } = dailyDone() ? { due: [], fresh: [] } : todayWords(words, attempts);
+/** « Choisir d'autres mots » : l'évaluation qui arrive d'abord, puis un thème à la fois. Ces séries ne remplacent pas les mots du jour. */
+function chooseView(root) {
+  const attempts = list('attempt'), e = vocabEval(), ew = e ? evalWords(e) : [], groups = wordGroups(), mine = new Set(e?.lessons ?? []);
+  const known = words => summary(words, attempts).known.length;
+  const theme = ({ l, n }) => { const k = known(wordsOf([l])); return h('a', { class: 'theme', href: `#/mots/${l.id}` }, h('span', {}, l.icon ? `${l.icon} ` : '', l.title), h('small', {}, k === n ? `✅ ${k} sur ${n}` : k ? `${k} sur ${n} connus` : plural(n, 'mot', 'mots'))); };
+  add(root, h('h1', {}, '📚 Quels mots veux-tu travailler ?'),
+    ew.length >= 3 ? h('div', { class: 'goal' }, h('strong', {}, `🎯 Pour l’évaluation du ${e.date}`), h('span', {}, e.text),
+      btn(`Les mots de l’évaluation (${plural(ew.length, 'mot', 'mots')})`, () => { location.hash = '#/mots/evaluation'; }),
+      known(ew) ? h('small', {}, `Tu en connais déjà ${known(ew)}.`) : null) : null,
+    ...groups.map(([g, items]) => items.some(x => mine.has(x.l.id))
+      ? h('section', { class: 'card' }, h('h2', {}, `${g} : un thème à la fois`), items.map(theme))
+      : accordion(`${g} (${plural(items.length, 'thème', 'thèmes')})`, h('div', { class: 'themes' }, items.map(theme)))));
+}
+
+/** Une série en plus, sur les mots choisis : elle ne compte pas comme les mots du jour. */
+function extraView(root, which) {
+  const e = vocabEval(), l = lessons().find(x => x.id === which);
+  const words = which === 'evaluation' && e ? evalWords(e) : l ? wordsOf([l]) : [];
+  if (words.length < 1) return chooseView(root);
+  const group = l ? wordGroups().find(([, items]) => items.some(x => x.l.id === l.id))?.[1].map(x => x.l) ?? [l] : [];
+  const pool = words.length >= 8 ? words : wordsOf([l, ...group]); // assez de mots pour les choix de réponse
+  add(root, h('p', { class: 'crumb' }, '📚 Mots choisis'), h('h1', {}, which === 'evaluation' ? `Les mots de l’évaluation du ${e.date}` : l.title));
+  trainWords(root, moreWords(words, list('attempt')), pool, () => h('div', { class: 'row' }, btn('Encore ces mots', () => { root.replaceChildren(); extraView(root, which); }), btn('Choisir d’autres mots', () => { location.hash = '#/mots/choisir'; }, 'soft')), null, `choix:${which}`);
+}
+
+export function wordsView(root, which = null) {
+  if (which === 'choisir') return chooseView(root);
+  if (which) return extraView(root, which);
+  const words = dailyWords(), attempts = list('attempt'), { due, fresh } = dailyDone() ? { due: [], fresh: [] } : todayWords(words, attempts);
   const picked = due.length + fresh.length ? [...due, ...fresh] : moreWords(words, attempts);
   add(root, h('h1', {}, 'Mes mots d’anglais'));
   if (words.length < 3) return add(root, h('p', { class: 'info' }, 'Ajoute d’abord une leçon d’anglais avec du vocabulaire.'));

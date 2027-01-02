@@ -11,14 +11,14 @@ const orderEn = (id, notion, answer, why, fr) => ({ id, type: 'order', lang: 'en
 
 /**
  * Les évaluations, telles que le parent les a données : « text » est recopié mot pour mot, sans rien changer.
- * subject ne sert qu'à la couleur ; lessons : les leçons de l'application pour réviser.
+ * subject ne sert qu'à la couleur ; vocab : jusqu'à cette évaluation, les mots du jour viennent de ses leçons ; lessons : les leçons de l'application pour réviser.
  */
 export const EVALUATIONS = [
   { id: 'ev-1', day: '2027-01-11', date: 'Lun 11/01', subject: 'fr', text: 'Français, chapitre 1, schéma narratif et actanciel (sur 1), prof Godefroid', lessons: ['ev-fr-narratif', 'ev-fr-actanciel'] },
   { id: 'ev-2', day: '2027-01-13', date: 'Mer 13/01', subject: 'hg', text: 'FHGES Géographie, la croissance démographique (sur 1), prof Gaban', lessons: ['ev-geo-demo-1', 'ev-geo-demo-2'] },
   { id: 'ev-3', day: '2027-01-18', date: 'Lun 18/01', subject: 'fr', text: 'Français, vidéo d’1 min 30 à 2 min pour résumer un conte, à rendre sur Teams avant 23h59, prof Godefroid', lessons: ['ev-fr-video'] },
   { id: 'ev-4', day: '2027-01-21', date: 'Jeu 21/01', subject: 'hg', text: 'FHGES Formation économique et sociale, l’offre et la demande (sur 1), prof Gaban', lessons: ['ev-fes-marche'] },
-  { id: 'ev-5', day: '2027-01-22', date: 'Ven 22/01', subject: 'en', text: 'Anglais, U5 grammaire et vocabulaire Unit 1 (sur 1), prof Loiseaux', lessons: ['en1-u1-presenter', 'en1-u1-possessif', 'en1-u1-pays-europe', 'en1-u1-pays-anglais', 'en1-u1-pays-monde', 'en1-u1-metiers-1', 'en1-u1-metiers-2', 'en1-u1-identite-numerique', 'en1-u1-visage', 'en1-u1-corps', 'en1-u1-allure', 'en1-u1-cheveux', 'en1-u1-signes', 'en1-u1-accessoires', 'en1-u1-decrire'] }, // tout le vocabulaire et la grammaire de l'Unit 1
+  { id: 'ev-5', day: '2027-01-22', date: 'Ven 22/01', subject: 'en', vocab: true, text: 'Anglais, U5 grammaire et vocabulaire Unit 1 (sur 1), prof Loiseaux', lessons: ['en1-u1-presenter', 'en1-u1-possessif', 'en1-u1-pays-europe', 'en1-u1-pays-anglais', 'en1-u1-pays-monde', 'en1-u1-metiers-1', 'en1-u1-metiers-2', 'en1-u1-identite-numerique', 'en1-u1-visage', 'en1-u1-corps', 'en1-u1-allure', 'en1-u1-cheveux', 'en1-u1-signes', 'en1-u1-accessoires', 'en1-u1-decrire'] }, // tout le vocabulaire et la grammaire de l'Unit 1
   { id: 'ev-6', day: '2027-01-22', date: 'Ven 22/01', subject: 'en', text: 'Anglais, CA Unit 1 (sur 1), prof Loiseaux', lessons: ['en1-u1-presenter', 'en1-u1-decrire', 'en1-u1-pays-anglais'] },
   { id: 'ev-7', day: '2027-01-25', date: 'Lun 25/01', subject: 'en', text: 'Anglais, EE Unit 1 (sur 1), prof Loiseaux', lessons: ['ev-en-u1-ecrire'] },
 ];
