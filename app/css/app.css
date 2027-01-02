@@ -371,3 +371,10 @@ dialog { border: 0; border-radius: 18px; padding: 1.2rem; color: var(--encre); m
 .ar-chip small { color: var(--encre); font-weight: 700; direction: ltr; }
 .ar-today h3 { margin: .2rem 0; }
 .ar-first{font-weight:700}
+
+/* Les évaluations de Mehdi : une ligne par évaluation, la plus proche en jaune. */
+.ev { display: grid; gap: .3rem; padding: .7rem .85rem; border-radius: 14px; background: var(--doux); color: var(--encre); text-decoration: none; }
+.ev.next { background: var(--aide-fond); color: var(--aide-texte); box-shadow: inset 0 0 0 2px var(--aide-texte); }
+.ev .when { font-weight: 700; }
+.ev strong { font-weight: 400; }
+.ev-lesson { border: 2px solid var(--trait); }

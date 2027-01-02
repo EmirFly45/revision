@@ -620,3 +620,29 @@ test('chaque phrase anglaise à remettre en ordre a sa traduction française, mo
   for (const i of all) assert.ok(i.fr ?? PHRASES_FR[i.answer], `pas de traduction pour « ${i.answer} »`);
   assert.equal(COURS.flatMap(l => l.items).find(i => i.answer === 'At the butcher shop, I buy minced meat.')?.fr, 'À la boucherie, j’achète de la viande hachée.');
 });
+
+test('les évaluations de Mehdi gardent le texte du parent et mènent à des leçons qui existent', async () => {
+  const { EVALUATIONS, EVAL_LESSONS } = await import('../app/js/content/evaluations-mehdi.js');
+  const ids = new Set([...ENGLISH1, ...EVAL_LESSONS].map(l => l.id));
+  assert.equal(EVALUATIONS.length, 7);
+  assert.equal(EVALUATIONS[4].text, 'Anglais, U5 grammaire et vocabulaire Unit 1 (sur 1), prof Loiseaux');
+  for (const e of EVALUATIONS) { assert.match(e.day, /^\d{4}-\d\d-\d\d$/); assert.ok(e.lessons.length); for (const l of e.lessons) assert.ok(ids.has(l), l); }
+  for (const l of EVAL_LESSONS) for (const i of l.items) { assert.deepEqual(lintItem(i), [], `${l.id} ${i.id}`); if (i.type === 'qcm') assert.ok(i.choices.length <= 3 && i.choices.includes(i.answer)); }
+});
+
+test('le fichier d’agenda des évaluations est à jour', async () => {
+  const { agenda, AGENDA } = await import('../tools/agenda.mjs');
+  assert.equal(readFileSync(AGENDA, 'utf8'), agenda(), 'lancer node tools/agenda.mjs');
+  for (const line of agenda().split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, line);
+});
+
+test('le programme du jour contient toujours une leçon d’une évaluation proche', async () => {
+  const { EVAL_LESSONS } = await import('../app/js/content/evaluations-mehdi.js');
+  const all = [...ENGLISH1, ...VOCAB_COURS, ...EVAL_LESSONS], soon = ['ev-geo-demo-1', 'ev-geo-demo-2'];
+  const plan = dailyPlan(all, [], 3, soon);
+  assert.ok(plan.length <= 3 && plan[0].id === 'ev-geo-demo-1');
+  // La première leçon déjà travaillée : c'est la suivante qui vient.
+  const done = [{ lessonId: 'ev-geo-demo-1', itemId: 'd1', at: Date.now() - 2 * DAY, correct: true, subject: 'hg' }];
+  assert.equal(dailyPlan(all, done, 3, soon).find(l => soon.includes(l.id)).id, 'ev-geo-demo-2');
+  assert.deepEqual(dailyPlan(all, [], 3, []).map(l => l.id), dailyPlan(all, []).map(l => l.id));
+});

@@ -30,7 +30,11 @@ export const fromBook = l => l.subject !== 'en' || l.mode === 'preparation' || !
 export const VOCAB_BOOK = 'Fiches de vocabulaire du cours';
 const slot = l => l.subject === 'en' && l.book === VOCAB_BOOK ? 'en-vocab' : l.subject;
 
-export function dailyPlan(lessons, attempts, max = 3) {
+/**
+ * soon : les leçons des évaluations des 7 prochains jours, la plus proche d'abord.
+ * Le programme en contient toujours au moins une : d'abord une leçon pas encore travaillée, sinon celle revue il y a le plus longtemps.
+ */
+export function dailyPlan(lessons, attempts, max = 3, soon = []) {
   attempts = attempts.filter(a => !/^(mot|ortho):/.test(a.itemId ?? '')); // les mots et l'orthographe ont leur propre place : ils ne changent pas le choix des leçons
   const weak = new Map(), last = new Map(), today = dayKey();
   for (const n of toReview(attempts)) weak.set(n.lessonId, Math.max(weak.get(n.lessonId) ?? 0, 100 - n.rate));
@@ -45,7 +49,10 @@ export function dailyPlan(lessons, attempts, max = 3) {
   // Une leçon d'exemple n'est jamais dans le programme de l'élève.
   for (const [l] of lessons.filter(l => l.mode !== 'preparation' && !l.example && fromBook(l)).map(l => [l, rank(l)]).sort((a, b) => b[1] - a[1]))
     if (plan.length < max && !plan.some(p => slot(p) === slot(l))) plan.push(l);
-  return plan;
+  const want = soon.map(id => lessons.find(l => l.id === id)).filter(Boolean);
+  if (!want.length || plan.some(p => want.includes(p))) return plan;
+  const pick = want.find(l => !last.has(l.id)) ?? [...want].sort((a, b) => last.get(a.id) - last.get(b.id))[0];
+  return [pick, ...plan.filter(p => slot(p) !== slot(pick))].slice(0, max);
 }
 
 /** Série courte : d'abord les questions ratées ou jamais vues, en alternant les formats. */

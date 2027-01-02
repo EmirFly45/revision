@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ENGLISH1 } from '../../app/js/content/english1.js';
 import { COURS } from '../../app/js/content/vocab-cours.js';
+import { EVAL_LESSONS } from '../../app/js/content/evaluations-mehdi.js';
 import { LINA_FR } from '../../app/js/content/lina-fr.js';
 import { LINA_P5 } from '../../app/js/content/lina-p5.js';
 import { ARABE, ARABE_MEHDI, ISLAM } from '../../app/js/content/arabe-islam.js';
@@ -22,7 +23,7 @@ const shots = new URL('./captures/', import.meta.url);
 mkdirSync(shots, { recursive: true });
 
 const KIDS = {
-  mehdi: [...ENGLISH1, ...COURS, ...ARABE_MEHDI, ...ISLAM],
+  mehdi: [...ENGLISH1, ...COURS, ...EVAL_LESSONS, ...ARABE_MEHDI, ...ISLAM],
   lina: [...LINA_FR, ...LINA_P5, ...ARABE, ...ISLAM],
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));

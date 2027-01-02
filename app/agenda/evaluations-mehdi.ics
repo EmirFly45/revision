@@ -1,0 +1,121 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Revision//Evaluations de Mehdi//FR
+CALSCALE:GREGORIAN
+X-WR-CALNAME:Évaluations de Mehdi
+BEGIN:VEVENT
+UID:ev-1-2027-01-11@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270111
+DTEND;VALUE=DATE:20270112
+SUMMARY:Mehdi : Français\, chapitre 1\, schéma narratif et actanciel (sur
+  1)\, prof Godefroid
+DESCRIPTION:Évaluation de Mehdi\, Lun 11/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : Français\, chapitre 1\, schéma narratif et a
+ ctanciel (sur 1)\, prof Godefroid
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ev-2-2027-01-13@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270113
+DTEND;VALUE=DATE:20270114
+SUMMARY:Mehdi : FHGES Géographie\, la croissance démographique (sur 1)\, 
+ prof Gaban
+DESCRIPTION:Évaluation de Mehdi\, Mer 13/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : FHGES Géographie\, la croissance démographiq
+ ue (sur 1)\, prof Gaban
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ev-3-2027-01-18@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270118
+DTEND;VALUE=DATE:20270119
+SUMMARY:Mehdi : Français\, vidéo d’1 min 30 à 2 min pour résumer un c
+ onte\, à rendre sur Teams avant 23h59\, prof Godefroid
+DESCRIPTION:Évaluation de Mehdi\, Lun 18/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : Français\, vidéo d’1 min 30 à 2 min pour 
+ résumer un conte\, à rendre sur Teams avant 23h59\, prof Godefroid
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ev-4-2027-01-21@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270121
+DTEND;VALUE=DATE:20270122
+SUMMARY:Mehdi : FHGES Formation économique et sociale\, l’offre et la de
+ mande (sur 1)\, prof Gaban
+DESCRIPTION:Évaluation de Mehdi\, Jeu 21/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : FHGES Formation économique et sociale\, l’o
+ ffre et la demande (sur 1)\, prof Gaban
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ev-5-2027-01-22@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270122
+DTEND;VALUE=DATE:20270123
+SUMMARY:Mehdi : Anglais\, U5 grammaire et vocabulaire Unit 1 (sur 1)\, prof
+  Loiseaux
+DESCRIPTION:Évaluation de Mehdi\, Ven 22/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : Anglais\, U5 grammaire et vocabulaire Unit 1 (
+ sur 1)\, prof Loiseaux
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ev-6-2027-01-22@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270122
+DTEND;VALUE=DATE:20270123
+SUMMARY:Mehdi : Anglais\, CA Unit 1 (sur 1)\, prof Loiseaux
+DESCRIPTION:Évaluation de Mehdi\, Ven 22/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : Anglais\, CA Unit 1 (sur 1)\, prof Loiseaux
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ev-7-2027-01-25@revision-mehdi
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270125
+DTEND;VALUE=DATE:20270126
+SUMMARY:Mehdi : Anglais\, EE Unit 1 (sur 1)\, prof Loiseaux
+DESCRIPTION:Évaluation de Mehdi\, Lun 25/01. Il révise dans l’applicati
+ on Révision.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Demain\, Mehdi : Anglais\, EE Unit 1 (sur 1)\, prof Loiseaux
+TRIGGER:-PT6H
+END:VALARM
+END:VEVENT
+END:VCALENDAR

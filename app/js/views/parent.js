@@ -10,6 +10,7 @@ import { parentWords, parentSpelling } from './words.js';
 import { notesSection } from './notes.js';
 import { parentFoxes } from './foxes.js';
 import { seriesSection } from './days.js';
+import { parentEvalCard } from './evaluations.js';
 
 const sign = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const pts = n => `${sign(n)} ${Math.abs(n) > 1 ? 'points' : 'point'}`;
@@ -21,7 +22,7 @@ const trend = e => h('span', { class: `trend ${e.status}` }, e.status === 'none'
 let period = 30;
 export function dashboard(root) {
   const attempts = list('attempt'), name = get('reglages')?.name || childName(), e = evolution(attempts);
-  add(root, h('h1', {}, `Suivi de ${name}`));
+  add(root, h('h1', {}, `Suivi de ${name}`), parentEvalCard());
   if (!attempts.length) { add(root, h('section', { class: 'card' }, h('h2', {}, 'Aucune réponse pour le moment'), h('p', {}, 'Les résultats apparaîtront ici dès les premiers exercices faits sur l’un des deux téléphones.'))); return; }
 
   add(root, h('section', { class: 'card hero' }, h('span', {}, 'Score d’évolution'), h('strong', { class: 'big' }, e.status === 'none' ? 'À venir' : pts(e.delta)), e.status !== 'none' && h('span', { class: 'trend' }, WORD[e.status]), h('p', {}, explain(e))));

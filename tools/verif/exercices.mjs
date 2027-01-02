@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ENGLISH1 } from '../../app/js/content/english1.js';
 import { COURS } from '../../app/js/content/vocab-cours.js';
+import { EVAL_LESSONS } from '../../app/js/content/evaluations-mehdi.js';
 import { LINA_FR } from '../../app/js/content/lina-fr.js';
 import { LINA_P5 } from '../../app/js/content/lina-p5.js';
 import { ARABE, ARABE_MEHDI, ISLAM } from '../../app/js/content/arabe-islam.js';
@@ -18,7 +19,7 @@ const base = (process.argv[2] ?? 'http://127.0.0.1:8791/').replace(/\/?$/, '/');
 const only = process.argv[3];
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(existsSync);
 const KIDS = {
-  mehdi: { lessons: [...ENGLISH1, ...COURS, ...ARABE_MEHDI, ...ISLAM], extra: ['#/mots', '#/orthographe'] },
+  mehdi: { lessons: [...ENGLISH1, ...COURS, ...EVAL_LESSONS, ...ARABE_MEHDI, ...ISLAM], extra: ['#/mots', '#/orthographe'] },
   lina: { lessons: [...LINA_FR, ...LINA_P5, ...ARABE, ...ISLAM], extra: ['#/orthographe'] },
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));

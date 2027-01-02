@@ -3,6 +3,8 @@ import { list, get, save, remove, uid, device, child } from '../core/store.js';
 import { EXAMPLES } from '../content/lessons.js';
 import { ENGLISH1 } from '../content/english1.js';
 import { COURS } from '../content/vocab-cours.js';
+import { EVAL_LESSONS } from '../content/evaluations-mehdi.js';
+import { evalCard, soonLessons } from './evaluations.js';
 import { LINA_FR } from '../content/lina-fr.js';
 import { LINA_P5 } from '../content/lina-p5.js';
 import { ARABE, ARABE_MEHDI, ISLAM } from '../content/arabe-islam.js';
@@ -32,7 +34,7 @@ import { shrinkPhoto } from '../import/photo.js';
 // Les leçons d'exemple servent seulement à essayer l'application : cachées tant que le parent ne les montre pas.
 export const showExamples = () => get('reglages')?.examples === true;
 // Leçons intégrées : livre d'anglais et vocabulaire du cours pour Mehdi ; fiches de français de la farde pour Lina.
-const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS, ...ARABE_MEHDI, ...ISLAM] : child() === 'lina' ? [...[...LINA_FR, ...LINA_P5].filter(l => !l.programme || extrasWanted()).map(l => withExtras(l)), ...ARABE, ...ISLAM] : [];
+const builtIn = () => child() === 'mehdi' ? [...ENGLISH1, ...COURS, ...EVAL_LESSONS, ...ARABE_MEHDI, ...ISLAM] : child() === 'lina' ? [...[...LINA_FR, ...LINA_P5].filter(l => !l.programme || extrasWanted()).map(l => withExtras(l)), ...ARABE, ...ISLAM] : [];
 export const lessons = () => [...list('lesson').sort((a, b) => b.at - a.at), ...builtIn(), ...(showExamples() ? EXAMPLES : [])];
 export const findLesson = id => lessons().find(l => l.id === id) ?? null;
 const go = p => { location.hash = '#/' + p; };
@@ -83,7 +85,7 @@ function todayPlan(all) {
   const key = `pas:${dayKey()}:programme:plan`, saved = get(key);
   const kept = saved?.ids?.map(id => all.find(l => l.id === id)).filter(Boolean) ?? [];
   if (kept.length) return kept;
-  const plan = dailyPlan(all, list('attempt'));
+  const plan = dailyPlan(all, list('attempt'), 3, soonLessons());
   if (!trying() && plan.length) save('step', key, { lessonId: 'programme', step: 'plan', day: dayKey(), ids: plan.map(l => l.id) });
   return plan;
 }
@@ -95,6 +97,7 @@ export function home(root) {
     h('h1', {}, child() === 'lina' ? SCREEN.hello(name) : name ? `Bonjour ${name} !` : 'Bonjour !'),
     h('p', { class: 'lead' }, plan.length ? (child() === 'lina' ? SCREEN.plan(buddyName()) : 'Voici ton plan du jour. Tu avances à ton rythme.') : 'Aucune leçon n’est encore prête. Ajoute une page de cours pour commencer.'),
     plan.length ? todayCard(plan) : null,
+    evalCard(),
     foxCard(),
     weekStrip(),
     plan.length ? h('h2', {}, 'Le détail') : null,
